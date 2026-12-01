@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildTargets, findMatches } from "./glossaryMatch";
+import { buildTargets, defaultTargets, findMatches } from "./glossaryMatch";
 import type { GlossaryTerm } from "./glossary";
 
 const GLOSS: GlossaryTerm[] = [
@@ -78,5 +78,24 @@ describe("findMatches: техника vs концепт", () => {
   it("excludeTechId убирает матч своей техники", () => {
     const m = findMatches("флауэр свип", T, { excludeTechId: 71 });
     expect(m.every((x) => x.techId !== 71)).toBe(true);
+  });
+});
+
+describe("defaultTargets: единый глоссарий на реальной базе", () => {
+  it("подсвечивает новые каноничные термины и их склонения (рамку, хуками, 411, халф гарда)", () => {
+    const real = defaultTargets();
+    const m = findMatches("Поставь рамку, зацепи хуками, выйди из халф гарда в 411", real);
+    const matchedTexts = m.map((x) => x.text.toLowerCase());
+    expect(matchedTexts).toContain("рамку");
+    expect(matchedTexts).toContain("хуками");
+    expect(matchedTexts).toContain("халф гарда");
+    expect(matchedTexts).toContain("411");
+  });
+
+  it("короткий термин «ги» не срабатывает внутри слова «гибкость»", () => {
+    const real = defaultTargets();
+    const m = findMatches("Требует гибкость в но-ги", real);
+    expect(m.some((x) => x.text.toLowerCase().startsWith("гиб"))).toBe(false);
+    expect(m.some((x) => x.text.toLowerCase() === "но-ги")).toBe(true);
   });
 });

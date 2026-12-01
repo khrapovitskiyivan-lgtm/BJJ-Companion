@@ -361,12 +361,12 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
             </div>
             {safety.injuryRisk && (
               <p className="mb-1">
-                <b>Риск травмы:</b> {safety.injuryRisk}
+                <b>Риск травмы:</b> <GlossaryText text={safety.injuryRisk} excludeTechId={tech.id} />
               </p>
             )}
             {safety.tapWarning && safety.tapWarning !== "Нет" && (
               <p>
-                <b>Когда стучать:</b> {safety.tapWarning}
+                <b>Когда стучать:</b> <GlossaryText text={safety.tapWarning} excludeTechId={tech.id} />
               </p>
             )}
           </div>

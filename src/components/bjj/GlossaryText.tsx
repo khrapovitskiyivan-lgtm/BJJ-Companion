@@ -63,6 +63,13 @@ export function GlossaryProvider({ children, className = "" }: { children: React
             <p className="text-sm font-semibold">{pop.term.term}</p>
             {pop.term.en && <p className="text-xs text-muted-foreground">{pop.term.en}</p>}
             <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{pop.term.definition}</p>
+            <Link
+              to="/glossary"
+              onClick={() => setPop(null)}
+              className="mt-2 inline-block text-[11px] font-medium text-primary hover:underline"
+            >
+              Открыть словарь →
+            </Link>
           </div>
         )}
       </div>

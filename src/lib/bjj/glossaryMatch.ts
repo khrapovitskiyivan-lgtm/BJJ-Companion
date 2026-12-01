@@ -65,10 +65,19 @@ function commonPrefix(arr: string[]): string {
 function build(phrase: string, stems?: string[]): { pattern: string; probe: string } {
   if (stems && stems.length) {
     const alts = stems.map((s) => esc(s.toLowerCase())).join("|");
-    return { pattern: `(?:${alts})${SUFFIX}`, probe: commonPrefix(stems).slice(0, 3) };
+    const minLen = Math.min(...stems.map((s) => s.length));
+    const suf = minLen <= 2 ? "" : SUFFIX;
+    return { pattern: `(?:${alts})${suf}`, probe: commonPrefix(stems).slice(0, 3) };
   }
   const tokens = phrase.trim().split(/\s+/);
-  const pattern = tokens.map((t) => esc(autoStem(t)) + SUFFIX).join("\\s+");
+  const pattern = tokens
+    .map((t) => {
+      const st = autoStem(t);
+      // Короткие слова длиной 1-2 символа (например «ги», «X») и числа («411») не наращиваем суффиксом
+      const suf = st.length <= 2 || /^\d+$/.test(st) ? "" : SUFFIX;
+      return esc(st) + suf;
+    })
+    .join("\\s+");
   return { pattern, probe: autoStem(tokens[0]).slice(0, 3) };
 }
 
