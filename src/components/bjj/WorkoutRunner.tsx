@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { TechniqueRow } from "@/components/bjj/TechniqueCard";
 import { Button } from "@/components/bjj/ui";
 import { buildSections, currentDrillIndex, type RunPhase } from "@/lib/bjj/runner";
 import { useRunner } from "@/lib/bjj/useRunner";
 import { unlockAudio } from "@/lib/bjj/sound";
 import type { Workout } from "@/lib/bjj/types";
-import { ArrowLeft, Play, Pause, RotateCcw, Flame, Sparkles, Snowflake, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Play, Pause, RotateCcw, Flame, Sparkles, Snowflake, CheckCircle2, NotebookPen } from "lucide-react";
 
 // Раннер сгенерированной отработки: таймер идёт по разделам
 // (разминка -> основа -> заминка), за 5 сек до конца раздела короткие гудки,
@@ -21,6 +22,7 @@ const SECTION_ICON: Record<string, React.ReactNode> = {
 let runCache: { w: Workout; phase: RunPhase } | null = null;
 
 export function WorkoutRunner({ workout, onExit }: { workout: Workout; onExit: () => void }) {
+  const navigate = useNavigate();
   const sections = useMemo(() => buildSections(workout), [workout]);
   const { phase, paused, setPaused, reset } = useRunner(
     sections,
@@ -53,9 +55,21 @@ export function WorkoutRunner({ workout, onExit }: { workout: Workout; onExit: (
           {phase.finished ? "Готово" : `Раздел ${phase.sectionIdx + 1}/${sections.length} · ${section.title}`}
         </p>
         {phase.finished ? (
-          <div className="mt-3 flex flex-col items-center gap-2">
+          <div className="mt-3 flex flex-col items-center gap-3">
             <CheckCircle2 className="h-10 w-10" style={{ color: "var(--status-done)" }} />
             <p className="text-lg font-bold">Отработка завершена</p>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                const ids = workout.drills.map((d) => d.technique.id).join(",");
+                void navigate({ to: "/diary", search: { add: true, techs: ids || undefined } });
+              }}
+              className="mt-1"
+            >
+              <NotebookPen className="h-4 w-4" />
+              Записать тренировку в дневник
+            </Button>
           </div>
         ) : (
           <p className="mt-2 font-mono text-5xl font-bold tabular-nums">

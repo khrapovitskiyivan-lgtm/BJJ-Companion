@@ -19,6 +19,13 @@ interface HapticFeedbackApi {
   selectionChanged?(): void;
 }
 
+interface TgBackButton {
+  show(): void;
+  hide(): void;
+  onClick(cb: () => void): void;
+  offClick(cb: () => void): void;
+}
+
 interface TgWebApp {
   ready(): void;
   expand(): void;
@@ -27,11 +34,36 @@ interface TgWebApp {
   colorScheme?: "light" | "dark";
   isExpanded?: boolean;
   HapticFeedback?: HapticFeedbackApi;
+  BackButton?: TgBackButton;
   disableVerticalSwipes?(): void;
   requestFullscreen?(): void;
   setHeaderColor?(color: string): void;
   onEvent?(event: string, cb: () => void): void;
   openTelegramLink?(url: string): void;
+}
+
+// Синхронизация нативной кнопки «Назад» Telegram Mini App на дочерних экранах
+export function syncTelegramBackButton(visible: boolean, onBack: () => void): () => void {
+  const bb = getTelegram()?.BackButton;
+  if (!bb || !isTelegram()) return () => {};
+  try {
+    if (visible) {
+      bb.onClick(onBack);
+      bb.show();
+    } else {
+      bb.hide();
+    }
+  } catch {
+    /* ignore */
+  }
+  return () => {
+    try {
+      bb.offClick(onBack);
+      if (visible) bb.hide();
+    } catch {
+      /* ignore */
+    }
+  };
 }
 
 const USER_CACHE_KEY = "bjj_telegram_user";

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { BottomNav } from "./BottomNav";
 import { Onboarding } from "./Onboarding";
 import { ConsentGate } from "./ConsentGate";
@@ -28,7 +28,7 @@ import {
 import { track } from "@/lib/bjj/telemetry";
 import { TECH_BY_ID } from "@/lib/bjj/data";
 import { techniqueFromStartParam } from "@/lib/bjj/share";
-import { initTelegram, haptic, markThemeManual, isTelegram, getStartParam } from "@/lib/telegram";
+import { initTelegram, haptic, markThemeManual, isTelegram, getStartParam, syncTelegramBackButton } from "@/lib/telegram";
 import { Moon, Sun, Settings } from "lucide-react";
 
 // Переход по ссылке на карточку из поста канала: один раз за запуск webview
@@ -69,7 +69,25 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   const { reviewed } = useReviewed();
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Нативная кнопка «Назад» Telegram на внутренних экранах (карточка техники, о приложении, политика и т.д.)
+  useEffect(() => {
+    const isRootTab =
+      pathname === "/" ||
+      pathname === "/progress" ||
+      pathname === "/diary" ||
+      pathname === "/map" ||
+      pathname === "/workout";
+    return syncTelegramBackButton(!isRootTab, () => {
+      if (window.history.length > 1) {
+        router.history.back();
+      } else {
+        void navigate({ to: "/progress" });
+      }
+    });
+  }, [pathname, router, navigate]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -248,7 +266,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
       <SupportIntro />
       <header
         className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur"
-        style={{ paddingTop: "env(safe-area-inset-top)" }}
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))" }}
       >
         <div className="mx-auto grid max-w-xl grid-cols-[1fr_auto_1fr] items-center px-4 py-2.5">
           {/* слева: тема */}
@@ -260,7 +278,6 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
                 markThemeManual();
                 update({ theme: profile.theme === "dark" ? "light" : "dark" });
               }}
-              style={{ marginTop: "var(--tg-content-safe-area-inset-top, 0px)" }}
               className="grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label="Переключить тему"
             >
@@ -271,7 +288,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               )}
             </button>
           </div>
-          {/* центр: лого + название — бренд-знак без действия (сообщество живёт в блоке «Партнёры») */}
+          {/* центр: лого + название - бренд-знак без действия (сообщество живёт в блоке «Партнёры») */}
           <div className="flex items-center gap-2 justify-self-center">
             <Logo size={36} />
             <span className="text-lg font-bold tracking-tight">BJJ Companion</span>
@@ -284,7 +301,6 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
               setMenuOpen(true);
             }}
             aria-label="Настройки и информация"
-            style={{ marginTop: "var(--tg-content-safe-area-inset-top, 0px)" }}
             className="grid h-10 w-10 place-items-center justify-self-end rounded-full text-muted-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <Settings className="h-4 w-4" />

@@ -38,10 +38,14 @@ const INTENSITY: { key: Intensity; label: string }[] = [
 // Смайлы через fromCodePoint: сырой эмодзи в исходнике ломает iOS JavaScriptCore (webview Telegram)
 const WELLBEING = [0x1f623, 0x1f615, 0x1f610, 0x1f642, 0x1f604].map((c) => String.fromCodePoint(c));
 
+// Топ-6 частых сабмишенов для быстрого выбора в поле «Чем поймали»
+const QUICK_CAUGHT_IDS = [42, 30, 31, 34, 32, 39];
+
 export const Route = createFileRoute("/diary")({
-  // ?add=true — сразу открытая форма новой записи (кнопка «Записать в дневник» на «Моей игре»)
-  validateSearch: (search: Record<string, unknown>): { add?: boolean } => ({
+  // ?add=true — сразу открытая форма новой записи; ?techs=1,2 — предзаполненные техники из WorkoutRunner
+  validateSearch: (search: Record<string, unknown>): { add?: boolean; techs?: string } => ({
     add: search.add ? true : undefined,
+    techs: typeof search.techs === "string" && search.techs ? search.techs : undefined,
   }),
   component: DiaryPage,
 });
@@ -122,15 +126,22 @@ function Diary() {
     setAdding(true);
   };
 
-  const { add } = Route.useSearch();
+  const { add, techs } = Route.useSearch();
   const navigate = Route.useNavigate();
-  // Вход с ?add: открыть форму и вычистить параметр (replace — «назад» не переоткрывает)
+  // Вход с ?add (и опционально ?techs=1,2 из WorkoutRunner): открыть форму и вычистить параметры
   useEffect(() => {
     if (add) {
       startAdd();
+      if (techs) {
+        const ids = techs
+          .split(",")
+          .map((s) => Number(s.trim()))
+          .filter((n) => Number.isFinite(n) && Boolean(TECH_BY_ID[n]));
+        if (ids.length) setPicked([...new Set(ids)]);
+      }
       navigate({ search: {}, replace: true });
     }
-  }, [add]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [add, techs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Открыть форму на редактирование существующей записи
   const startEdit = (e: (typeof entries)[number]) => {
@@ -200,8 +211,29 @@ function Diary() {
     ).slice(0, 6);
   }, [caughtQuery, caught]);
 
+  // Быстрые чипы: недавние техники из дневника + техники «в процессе» (до 6)
+  const quickTechs = useMemo(() => {
+    const ids: number[] = [];
+    const push = (id: number) => {
+      if (TECH_BY_ID[id] && !picked.includes(id) && !ids.includes(id)) ids.push(id);
+    };
+    for (const e of entries.slice(0, 6)) {
+      for (const id of e.techniqueIds) push(id);
+    }
+    for (const [k, st] of Object.entries(progress)) {
+      if (st === "in_progress") push(Number(k));
+    }
+    return ids.slice(0, 6).map((id) => TECH_BY_ID[id]);
+  }, [entries, progress, picked]);
+
+  // Быстрые чипы частых сабмишенов для «Чем поймали»
+  const quickCaught = useMemo(
+    () => QUICK_CAUGHT_IDS.filter((id) => TECH_BY_ID[id] && !caught.includes(id)).map((id) => TECH_BY_ID[id]),
+    [caught],
+  );
+
   const save = () => {
-    if (!date || picked.length === 0) return;
+    if (!date) return;
     // гейт защищает от «осиротевшего» struggle, если сигнал сопротивления убрали
     const struggleOut = showStruggle({ caught, intensity, rounds })
       ? (struggle ?? undefined)
@@ -317,6 +349,26 @@ function Diary() {
             </div>
           )}
 
+          {/* Быстрые чипы: недавние / в процессе */}
+          {quickTechs.length > 0 && (
+            <div className="space-y-1">
+              <span className="text-[11px] text-muted-foreground">Недавние и в процессе</span>
+              <div className="flex flex-wrap gap-1.5">
+                {quickTechs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setPicked((p) => [...p, t.id])}
+                    className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs transition hover:bg-muted"
+                  >
+                    <Plus className="h-3 w-3 text-muted-foreground" />
+                    <span className="max-w-[160px] truncate">{t.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Поиск техник */}
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -423,6 +475,21 @@ function Diary() {
               </div>
             )}
           </div>
+          {quickCaught.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {quickCaught.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setCaught((p) => [...p, t.id])}
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>{t.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Диагностика: показывается только при сигнале сопротивления (был спарринг) */}
           {showStruggle({ caught, intensity, rounds }) && (
@@ -572,10 +639,14 @@ function Diary() {
             <Button
               variant="primary"
               onClick={save}
-              disabled={picked.length === 0}
+              disabled={!date}
               className="flex-1"
             >
-              {editingId ? "Сохранить изменения" : "Сохранить"}
+              {editingId
+                ? "Сохранить изменения"
+                : picked.length === 0
+                  ? "Сохранить (спарринг)"
+                  : "Сохранить"}
             </Button>
           </div>
         </section>
@@ -601,7 +672,7 @@ function Diary() {
                 {e.wellbeing ? (
                   <span className="text-sm leading-none">{WELLBEING[e.wellbeing - 1]}</span>
                 ) : null}
-                <span>{e.techniqueIds.length} техн.</span>
+                <span>{e.techniqueIds.length > 0 ? `${e.techniqueIds.length} техн.` : "Спарринг"}</span>
                 {confirmDelete === e.id ? (
                   <span className="flex items-center gap-2">
                     <span className="text-destructive">Удалить?</span>
