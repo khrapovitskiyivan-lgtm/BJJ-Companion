@@ -18,7 +18,13 @@ export function ConsentGate({ onAccept, onLocal }: { onAccept: () => void; onLoc
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <div className="mx-auto flex min-h-dvh max-w-xl flex-col justify-between px-6 py-10">
+      <div
+        className="mx-auto flex min-h-dvh max-w-xl flex-col justify-between px-6"
+        style={{
+          paddingTop: "calc(2.5rem + env(safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))",
+          paddingBottom: "calc(2.5rem + env(safe-area-inset-bottom, 0px))",
+        }}
+      >
         {view === "intro" ? (
           <>
             <div className="flex-1 flex flex-col justify-center space-y-6 py-8">
@@ -81,17 +87,14 @@ export function ConsentGate({ onAccept, onLocal }: { onAccept: () => void; onLoc
               </div>
 
               <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => setChecked(e.target.checked)}
+                  className="sr-only"
+                />
                 <span
-                  role="checkbox"
-                  aria-checked={checked}
-                  tabIndex={0}
-                  onClick={() => setChecked((v) => !v)}
-                  onKeyDown={(e) => {
-                    if (e.key === " " || e.key === "Enter") {
-                      e.preventDefault();
-                      setChecked((v) => !v);
-                    }
-                  }}
+                  aria-hidden="true"
                   className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition-colors"
                   style={{
                     borderColor: checked ? "var(--color-primary)" : "var(--color-border)",

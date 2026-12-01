@@ -45,6 +45,7 @@
   --color-belt-black: var(--belt-black);
 
   --color-status-done: var(--status-done);
+  --color-success: var(--status-done);
   --color-status-progress: var(--status-progress);
   --color-status-idle: var(--status-idle);
   --color-brand-gold: var(--brand-gold);
@@ -86,8 +87,8 @@
   --input: oklch(0.92 0.012 275);
   --ring: oklch(0.45 0.11 276.5);
 
-  /* Пастельные пояса */
-  --belt-white: oklch(0.96 0.005 90);
+  /* Пастельные пояса (белый слегка затемнён, чтобы не сливался с белой карточкой) */
+  --belt-white: oklch(0.86 0.008 90);
   --belt-blue: oklch(0.82 0.09 240);
   --belt-purple: oklch(0.78 0.11 305);
   --belt-brown: oklch(0.62 0.08 55);

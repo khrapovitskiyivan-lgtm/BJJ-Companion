@@ -261,9 +261,9 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   }
 
   return (
-    <div className="min-h-dvh bg-background text-foreground pb-20">
-      {/* один раз: приложение бесплатное, вклад автора в сообщество */}
-      <SupportIntro />
+    <div className="min-h-dvh bg-background text-foreground pb-[calc(5rem+env(safe-area-inset-bottom))]">
+      {/* один раз (после 3-й тренировки): приложение бесплатное, вклад автора в сообщество */}
+      <SupportIntro entriesCount={entries.length} />
       <header
         className="sticky top-0 z-30 border-b border-border bg-background/80 backdrop-blur"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))" }}

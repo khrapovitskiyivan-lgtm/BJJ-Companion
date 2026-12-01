@@ -138,7 +138,7 @@ function ProgressPage() {
 
   return (
     <AppShell>
-      <div className="space-y-6 pb-20">
+      <div className="space-y-6">
         {/* Шапка — единая форма с остальными разделами: кикер сверху, название ниже */}
         <PageHeader kicker="Статистика и путь до чёрного пояса" title="Моя игра" className="px-1" />
 
@@ -347,7 +347,7 @@ function YourStyle({ scores, doneCount }: { scores: StyleScore[]; doneCount: num
         </span>
         <div className="min-w-0">
           <p className="text-base font-bold tracking-tight">{STYLE_META[top.style].ru}</p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             {STYLE_META[top.style].desc} · {top.pct}% игры · ключевой стат:{" "}
             {STAT_META[ARCHETYPE_STATS[top.style].primary].ru}
           </p>

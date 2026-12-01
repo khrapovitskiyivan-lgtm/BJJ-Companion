@@ -72,15 +72,14 @@ export function SupportSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-// Одноразовое окно при входе: приложение бесплатное, вклад в сообщество
-export function SupportIntro() {
+// Одноразовое окно после 3-й записанной тренировки: приложение бесплатное, вклад в сообщество
+export function SupportIntro({ entriesCount = 0 }: { entriesCount?: number }) {
   const [open, setOpen] = useState(false);
   const [support, setSupport] = useState(false);
-  // читаем флаг после гидрации: на сервере окна нет
-  // Окно включается вместе с реквизитами: так его увидят один раз и сразу с кнопкой «Поддержать»
+  // Показываем после того, как пользователь реально попользовался приложением (>= 3 записей)
   useEffect(() => {
-    if (hasSupportDetails() && !supportIntroSeen()) setOpen(true);
-  }, []);
+    if (entriesCount >= 3 && hasSupportDetails() && !supportIntroSeen()) setOpen(true);
+  }, [entriesCount]);
 
   function close() {
     markSupportIntroSeen();

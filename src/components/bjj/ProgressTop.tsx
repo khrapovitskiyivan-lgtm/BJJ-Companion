@@ -117,7 +117,9 @@ export function ProgressTop({
             />
           ) : profile.name ? (
             <span
-              className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold text-white ring-2 ring-border"
+              className={`grid h-10 w-10 place-items-center rounded-full text-sm font-bold ring-2 ring-border ${
+                profile.belt === "white" ? "text-foreground" : "text-white"
+              }`}
               style={{ background: `var(--belt-${profile.belt})` }}
             >
               {initials(profile.name)}
@@ -130,7 +132,7 @@ export function ProgressTop({
           )}
           {level && (
             <span
-              className="absolute -bottom-1.5 -right-1.5 grid place-items-center rounded-md px-1 py-0.5 text-[10px] font-bold leading-none tracking-tight text-white"
+              className="absolute -bottom-1.5 -right-1.5 grid place-items-center rounded-md px-1 py-0.5 text-[10px] font-bold leading-none tracking-tight text-primary-foreground"
               style={{ background: "var(--color-primary)", boxShadow: "0 0 0 2px var(--color-card)" }}
             >
               LVL {level.level}

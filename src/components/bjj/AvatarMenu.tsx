@@ -2,37 +2,54 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
 import { AuthModal } from "@/components/AuthModal";
-import { CONSENT_VERSION, useProfile, useProgress } from "@/lib/bjj/store";
-import type { Locale } from "@/lib/bjj/types";
-import { Button, Section, Sheet, Toggle } from "@/components/bjj/ui";
+import { CONSENT_VERSION, useDiary, useFavorites, useNotes, useProfile, useProgress, type ProgressMap } from "@/lib/bjj/store";
+import { Button, Section, Sheet } from "@/components/bjj/ui";
 import { Cloud, CloudOff, LogIn, LogOut, Info, ChevronRight, Download, Upload, Trash2, AlertTriangle, ShieldCheck, FileText, Heart } from "lucide-react";
 import { SupportSheet } from "@/components/bjj/Support";
 
 // Настройки и информация: шторка по тапу на значок в шапке.
-// Аккаунт (вход и синхронизация), язык, о приложении. Игровые настройки
+// Аккаунт (вход и синхронизация), данные, о приложении. Игровые настройки
 // (пояс, формат, стиль игры) живут в листе игрока («Моя игра» -> кружок профиля).
 export function AvatarMenu({ onClose }: { onClose: () => void }) {
   const { profile, update } = useProfile();
   const { progress, setProgress, clearProgress } = useProgress();
+  const { entries, persist: persistDiary } = useDiary();
+  const { notes, setNote } = useNotes();
+  const { favorites, toggleFavorite } = useFavorites();
   const [user, setUser] = useState<{ email?: string } | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
 
-  // Управление данными (перенесено из «Моей игры»)
+  // Управление данными (полный бэкап: прогресс, дневник, заметки, избранное, профиль)
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [importStatus, setImportStatus] = useState<"idle" | "success" | "error">("idle");
 
   const exportProgress = useCallback(() => {
-    const data = { version: 1, exportedAt: new Date().toISOString(), progress };
+    const data = {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      progress,
+      diary: entries,
+      notes,
+      favorites,
+      profile: {
+        belt: profile.belt,
+        gi: profile.gi,
+        noGi: profile.noGi,
+        goal: profile.goal,
+        frequency: profile.frequency,
+        preferredStyles: profile.preferredStyles,
+      },
+    };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `bjj-progress-${new Date().toISOString().split("T")[0]}.json`;
+    a.download = `bjj-backup-${new Date().toISOString().split("T")[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [progress]);
+  }, [progress, entries, notes, favorites, profile]);
 
   const importProgress = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -41,13 +58,48 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
     reader.onload = (event) => {
       try {
         const data = JSON.parse(event.target?.result as string);
-        if (data.progress && typeof data.progress === "object") {
-          setProgress(data.progress);
-          setImportStatus("success");
-          setTimeout(() => setImportStatus("idle"), 2000);
-        } else {
-          throw new Error("Invalid format");
+        if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid format");
+        let importedAny = false;
+        if (data.progress && typeof data.progress === "object" && !Array.isArray(data.progress)) {
+          const clean: ProgressMap = {};
+          for (const [k, v] of Object.entries(data.progress)) {
+            const id = Number(k);
+            if (Number.isInteger(id) && (v === "not_started" || v === "in_progress" || v === "done")) {
+              clean[id] = v;
+            }
+          }
+          setProgress(clean);
+          importedAny = true;
         }
+        if (Array.isArray(data.diary)) {
+          const validDiary = data.diary.filter(
+            (x: unknown) =>
+              x &&
+              typeof x === "object" &&
+              typeof (x as { id?: unknown }).id === "string" &&
+              typeof (x as { date?: unknown }).date === "string" &&
+              Array.isArray((x as { techniqueIds?: unknown }).techniqueIds),
+          );
+          persistDiary(validDiary);
+          importedAny = true;
+        }
+        if (data.notes && typeof data.notes === "object" && !Array.isArray(data.notes)) {
+          for (const [k, v] of Object.entries(data.notes)) {
+            const id = Number(k);
+            if (Number.isInteger(id) && typeof v === "string") setNote(id, v);
+          }
+          importedAny = true;
+        }
+        if (data.favorites && typeof data.favorites === "object" && !Array.isArray(data.favorites)) {
+          for (const [k, v] of Object.entries(data.favorites)) {
+            const id = Number(k);
+            if (Number.isInteger(id) && v && !favorites[id]) toggleFavorite(id);
+          }
+          importedAny = true;
+        }
+        if (!importedAny) throw new Error("Empty backup");
+        setImportStatus("success");
+        setTimeout(() => setImportStatus("idle"), 2000);
       } catch {
         setImportStatus("error");
         setTimeout(() => setImportStatus("idle"), 2000);
@@ -55,7 +107,7 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
     };
     reader.readAsText(file);
     e.target.value = "";
-  }, [setProgress]);
+  }, [setProgress, persistDiary, setNote, favorites, toggleFavorite]);
 
   const handleReset = useCallback(() => {
     if (showResetConfirm) {
@@ -119,14 +171,7 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
           )}
         </Section>
 
-        <Section title="Язык">
-          <div className="grid grid-cols-2 gap-2">
-            <Toggle label="Русский" active={profile.locale === "ru"} onClick={() => update({ locale: "ru" as Locale })} />
-            <Toggle label="English" active={profile.locale === "en"} onClick={() => update({ locale: "en" as Locale })} />
-          </div>
-        </Section>
-
-        {/* Данные: экспорт / импорт / сброс прогресса */}
+        {/* Данные: полный экспорт / импорт / сброс прогресса */}
         <Section title="Данные">
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" size="sm" onClick={exportProgress}>

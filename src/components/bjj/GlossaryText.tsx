@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { X } from "lucide-react";
 import { defaultTargets, findMatches } from "@/lib/bjj/glossaryMatch";
 import type { GlossaryTerm } from "@/lib/bjj/glossary";
 import { track } from "@/lib/bjj/telemetry";
@@ -55,22 +56,55 @@ export function GlossaryProvider({ children, className = "" }: { children: React
       <div ref={wrapRef} className={`relative ${className}`}>
         {children}
         {pop && (
-          <div
-            className="absolute z-20 rounded-xl border border-border bg-card p-3 text-left shadow-lg"
-            style={{ left: pop.left, top: pop.top, width: POP_W }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-sm font-semibold">{pop.term.term}</p>
-            {pop.term.en && <p className="text-xs text-muted-foreground">{pop.term.en}</p>}
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{pop.term.definition}</p>
-            <Link
-              to="/glossary"
-              onClick={() => setPop(null)}
-              className="mt-2 inline-block text-[11px] font-medium text-primary hover:underline"
+          <>
+            {/* Мобильная мини-шторка поверх BottomNav (z-50): никогда не обрезается снизу */}
+            <div
+              className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:hidden"
+              onClick={(e) => e.stopPropagation()}
             >
-              Открыть словарь →
-            </Link>
-          </div>
+              <div className="mx-auto max-w-xl">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold">{pop.term.term}</p>
+                    {pop.term.en && <p className="text-xs text-muted-foreground">{pop.term.en}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Закрыть"
+                    onClick={() => setPop(null)}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{pop.term.definition}</p>
+                <Link
+                  to="/glossary"
+                  onClick={() => setPop(null)}
+                  className="mt-2.5 inline-block text-xs font-medium text-primary hover:underline"
+                >
+                  Открыть словарь →
+                </Link>
+              </div>
+            </div>
+            {/* Десктопный поповер рядом со словом */}
+            <div
+              className="absolute z-20 hidden rounded-xl border border-border bg-card p-3 text-left shadow-lg sm:block"
+              style={{ left: pop.left, top: pop.top, width: POP_W }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="text-sm font-semibold">{pop.term.term}</p>
+              {pop.term.en && <p className="text-xs text-muted-foreground">{pop.term.en}</p>}
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{pop.term.definition}</p>
+              <Link
+                to="/glossary"
+                onClick={() => setPop(null)}
+                className="mt-2 inline-block text-[11px] font-medium text-primary hover:underline"
+              >
+                Открыть словарь →
+              </Link>
+            </div>
+          </>
         )}
       </div>
     </GlossaryCtx.Provider>

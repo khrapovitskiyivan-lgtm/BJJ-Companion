@@ -331,6 +331,7 @@ function Diary() {
             <input
               type="date"
               value={date}
+              max={new Date().toISOString().slice(0, 10)}
               onChange={(e) => setDate(e.target.value)}
               className="rounded-xl border border-input bg-background px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
@@ -720,6 +721,11 @@ function Diary() {
                 return <TechniqueChip key={id} technique={t} />;
               })}
             </div>
+            {e.struggle && (
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                Не получилось: <span className="font-medium text-foreground">{STRUGGLE_LABEL[e.struggle]}</span>
+              </p>
+            )}
             {e.caughtBy && e.caughtBy.length > 0 && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">

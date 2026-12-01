@@ -12,7 +12,6 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as DiaryRouteImport } from './routes/diary'
-import { Route as FlowtestRouteImport } from './routes/flowtest'
 import { Route as GlossaryRouteImport } from './routes/glossary'
 import { Route as LibraryRouteImport } from './routes/library'
 import { Route as MapRouteImport } from './routes/map'
@@ -41,11 +40,6 @@ const AboutRoute = AboutRouteImport.update({
 const DiaryRoute = DiaryRouteImport.update({
   id: '/diary',
   path: '/diary',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const FlowtestRoute = FlowtestRouteImport.update({
-  id: '/flowtest',
-  path: '/flowtest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GlossaryRoute = GlossaryRouteImport.update({
@@ -123,7 +117,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/diary': typeof DiaryRoute
-  '/flowtest': typeof FlowtestRoute
   '/glossary': typeof GlossaryRoute
   '/library': typeof LibraryRoute
   '/map': typeof MapRoute
@@ -143,7 +136,6 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/diary': typeof DiaryRoute
-  '/flowtest': typeof FlowtestRoute
   '/glossary': typeof GlossaryRoute
   '/library': typeof LibraryRoute
   '/map': typeof MapRoute
@@ -164,7 +156,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/about': typeof AboutRoute
   '/diary': typeof DiaryRoute
-  '/flowtest': typeof FlowtestRoute
   '/glossary': typeof GlossaryRoute
   '/library': typeof LibraryRoute
   '/map': typeof MapRoute
@@ -186,7 +177,6 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/diary'
-    | '/flowtest'
     | '/glossary'
     | '/library'
     | '/map'
@@ -206,7 +196,6 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/diary'
-    | '/flowtest'
     | '/glossary'
     | '/library'
     | '/map'
@@ -226,7 +215,6 @@ export interface FileRouteTypes {
     | '/'
     | '/about'
     | '/diary'
-    | '/flowtest'
     | '/glossary'
     | '/library'
     | '/map'
@@ -247,7 +235,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AboutRoute: typeof AboutRoute
   DiaryRoute: typeof DiaryRoute
-  FlowtestRoute: typeof FlowtestRoute
   GlossaryRoute: typeof GlossaryRoute
   LibraryRoute: typeof LibraryRoute
   MapRoute: typeof MapRoute
@@ -285,13 +272,6 @@ declare module '@tanstack/react-router' {
       path: '/diary'
       fullPath: '/diary'
       preLoaderRoute: typeof DiaryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/flowtest': {
-      id: '/flowtest'
-      path: '/flowtest'
-      fullPath: '/flowtest'
-      preLoaderRoute: typeof FlowtestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/glossary': {
@@ -399,7 +379,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AboutRoute: AboutRoute,
   DiaryRoute: DiaryRoute,
-  FlowtestRoute: FlowtestRoute,
   GlossaryRoute: GlossaryRoute,
   LibraryRoute: LibraryRoute,
   MapRoute: MapRoute,
