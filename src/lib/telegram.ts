@@ -113,14 +113,22 @@ export function getTelegramUser(): TgUser | null {
 }
 
 // start_param из deep-link (t.me/bot?startapp=CODE): сначала из initDataUnsafe,
-// иначе парсим строку initData. Используется приёмом приглашения партнёра.
+// иначе парсим строку initData или query-параметр ?startapp= в web-PWA.
 export function getStartParam(): string | null {
   const tg = getTelegram();
   const direct = tg?.initDataUnsafe?.start_param;
   if (direct) return direct;
   if (tg?.initData) {
     try {
-      return new URLSearchParams(tg.initData).get("start_param");
+      const fromInit = new URLSearchParams(tg.initData).get("start_param");
+      if (fromInit) return fromInit;
+    } catch {
+      /* ignore */
+    }
+  }
+  if (typeof window !== "undefined") {
+    try {
+      return new URLSearchParams(window.location.search).get("startapp");
     } catch {
       /* ignore */
     }

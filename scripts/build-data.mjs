@@ -63,8 +63,18 @@ const starterSet = JSON.parse(
 const starterIds = new Set(starterSet.flatMap((b) => b.ids));
 const rows = parseCSV(csv);
 const header = rows[0];
-const recs = rows.slice(1).filter((r) => r.length > 1 && r[0].trim())
-  .map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] || '').trim()])));
+const csvShapeErrs = [];
+const dataRows = [];
+for (let idx = 1; idx < rows.length; idx++) {
+  const r = rows[idx];
+  if (r.length <= 1 || !r[0].trim()) continue;
+  if (r.length !== header.length) {
+    csvShapeErrs.push(`строка CSV ${idx + 1} (id=${r[0].trim()}): колонок ${r.length}, ожидалось ${header.length}`);
+    continue;
+  }
+  dataRows.push(r);
+}
+const recs = dataRows.map((r) => Object.fromEntries(header.map((h, i) => [h, (r[i] || '').trim()])));
 
 const techniques = recs.map((r) => {
   // label: "RU полное - EN полное - RU разговорное"
@@ -124,13 +134,35 @@ const styleMap = deriveAllStyles(techniques);
 for (const t of techniques) t.styles = styleMap.get(t.id) || [];
 
 // --- валидация перед записью ---
-const errs = [];
+const errs = [...csvShapeErrs];
 const seen = new Set();
 const validIds = new Set(techniques.map((t) => t.id));
+const GROUPS = new Set([
+  'position',
+  'submission',
+  'sweep',
+  'guard_pass',
+  'transition',
+  'escape',
+  'takedown',
+  'system',
+  'retention',
+  'fundamentals',
+]);
+const ENERGY_COSTS = new Set(['Low', 'Med', 'High']);
+const SUCCESS_RATE_RE = /^(\d+%( \(vs .+\))?|N\/A)$/;
 
 for (const t of techniques) {
   if (seen.has(t.id)) errs.push(`дубль id ${t.id}`);
   seen.add(t.id);
+  if (!BELTS.has(t.belt)) errs.push(`id ${t.id}: неизвестный пояс «${t.belt}»`);
+  if (!GROUPS.has(t.group)) errs.push(`id ${t.id}: неизвестная группа «${t.group}»`);
+  if (!ENERGY_COSTS.has(t.energyCost)) errs.push(`id ${t.id}: energyCost должен быть Low|Med|High, а не «${t.energyCost}»`);
+  if (!Number.isInteger(t.difficulty) || t.difficulty < 1 || t.difficulty > 5)
+    errs.push(`id ${t.id}: difficulty вне диапазона 1..5 (${t.difficulty})`);
+  if (!SUCCESS_RATE_RE.test(t.successRate))
+    errs.push(`id ${t.id}: некорректный successRate «${t.successRate}»`);
+  if (!t.gi && !t.noGi) errs.push(`id ${t.id}: одновременно gi=false и noGi=false`);
   for (const col of ['prerequisites', 'setup_from', 'common_setups', 'chain_to']) {
     for (const ref of t[col]) {
       if (!validIds.has(ref)) errs.push(`id ${t.id} ${col}: битая ссылка ${ref}`);
@@ -201,7 +233,9 @@ for (const t of techniques) {
     if (p && BELT_RANK[p.belt] > BELT_RANK[t.belt])
       errs.push(`id ${t.id} (${t.belt}): пререквизит ${pid} выше поясом (${p.belt})`);
   }
-  // ADCC — no-gi: у приёма только в ги не может быть «легален в ADCC»
+  // Согласованность флагов gi/noGi и легальности правил
+  if (!t.gi && t.legal_ibjjf_gi !== false) errs.push(`id ${t.id}: IBJJF Gi легален, но приём только в no-gi`);
+  if (!t.noGi && t.legal_ibjjf_nogi !== false) errs.push(`id ${t.id}: IBJJF No-Gi легален, но приём только в ги`);
   if (!t.noGi && t.legal_adcc !== false) errs.push(`id ${t.id}: ADCC легален, но приём только в ги`);
   // пояс техники не ниже пояса легальности IBJJF
   for (const k of ['legal_ibjjf_gi', 'legal_ibjjf_nogi']) {
@@ -210,6 +244,12 @@ for (const t of techniques) {
   }
   // «откуда» без обратной ссылки «дальше» — только счётчик (полная симметрия раздула бы карту)
   for (const s of t.setup_from) if (!byId.get(s)?.chain_to.includes(t.id)) asym++;
+}
+
+// Видео канала: проверка ссылок на техники до вывода об успехе валидации
+const knownIds = new Set(techniques.map((t) => String(t.id)));
+for (const id of Object.keys(channelData.byTechnique)) {
+  if (!knownIds.has(id)) errs.push(`channel-videos: техника ${id} не существует`);
 }
 
 if (errs.length) {
@@ -231,15 +271,13 @@ const light = techniques.map(({ content, ...rest }) => ({
   content: { ru: { injuryRisk: content.ru.injuryRisk, tapWarning: content.ru.tapWarning } },
 }));
 const contentById = Object.fromEntries(techniques.map((t) => [t.id, t.content]));
-// Видео канала: проверка ссылок на техники, отдельный ленивый файл
-const knownIds = new Set(techniques.map((t) => String(t.id)));
-for (const id of Object.keys(channelData.byTechnique)) {
-  if (!knownIds.has(id)) errs.push(`channel-videos: техника ${id} не существует`);
-}
-if (errs.length) { console.error(errs.join(String.fromCharCode(10))); process.exit(1); }
+// Экранируем суррогатные пары (сырые эмодзи) в JSON, чтобы iOS JavaScriptCore
+// не падал на ленивом импорте channel-videos.json как JS-модуля.
+const escapeSurrogates = (s) =>
+  s.replace(/[\uD800-\uDFFF]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 writeFileSync(
   join(ROOT, 'src', 'lib', 'bjj', 'generated', 'channel-videos.json'),
-  JSON.stringify({ channel: channelData.channel, byTechnique: channelData.byTechnique }),
+  escapeSurrogates(JSON.stringify({ channel: channelData.channel, byTechnique: channelData.byTechnique })),
   'utf8',
 );
 writeFileSync(join(ROOT, 'src', 'lib', 'bjj', 'generated', 'techniques.json'), JSON.stringify(light), 'utf8');

@@ -44,11 +44,23 @@ function writeJSON<T>(key: string, value: T) {
   }
 }
 
+function safeRandomId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const buf = new Uint8Array(16);
+    crypto.getRandomValues(buf);
+    return Array.from(buf, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export function getDeviceId(): string {
   if (typeof window === "undefined") return "ssr";
   let id = localStorage.getItem(DEVICE_KEY);
   if (!id) {
-    id = crypto.randomUUID();
+    id = safeRandomId();
     localStorage.setItem(DEVICE_KEY, id);
   }
   return id;
@@ -172,56 +184,56 @@ export function useProgress() {
 }
 
 // === DIARY HOOK ===
-// Дневник тренировок. Записи в localStorage (позже — облачная синхронизация).
+// Дневник тренировок. Общая шина (как у useProfile/useProgress), чтобы AppShell
+// сразу видел свежие записи из /diary без перемонтирования.
+let diarySnapshot: DiaryEntry[] | null = null;
+const diaryListeners = new Set<(entries: DiaryEntry[]) => void>();
+
+function publishDiary(next: DiaryEntry[]) {
+  const sorted = [...next].sort((a, b) => b.date.localeCompare(a.date));
+  diarySnapshot = sorted;
+  writeJSON(DIARY_KEY, sorted);
+  for (const fn of diaryListeners) fn(sorted);
+}
+
 export function useDiary() {
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    const list = readJSON<DiaryEntry[]>(DIARY_KEY, []);
-    list.sort((a, b) => b.date.localeCompare(a.date));
-    setEntries(list);
+    if (diarySnapshot === null) {
+      const list = readJSON<DiaryEntry[]>(DIARY_KEY, []);
+      list.sort((a, b) => b.date.localeCompare(a.date));
+      diarySnapshot = list;
+    }
+    setEntries(diarySnapshot);
     setHydrated(true);
+    diaryListeners.add(setEntries);
+    return () => {
+      diaryListeners.delete(setEntries);
+    };
   }, []);
 
   const persist = useCallback((next: DiaryEntry[]) => {
-    next.sort((a, b) => b.date.localeCompare(a.date));
-    writeJSON(DIARY_KEY, next);
-    setEntries(next);
+    publishDiary(next);
   }, []);
 
-  const addEntry = useCallback(
-    (entry: Omit<DiaryEntry, "id">) => {
-      // id без Date.now()/random (SSR-safe): дата + счётчик из текущего списка
-      setEntries((prev) => {
-        const id = `${entry.date}-${prev.length + 1}-${prev.reduce((n, e) => n + e.techniqueIds.length, 0)}`;
-        const next = [{ ...entry, id }, ...prev];
-        next.sort((a, b) => b.date.localeCompare(a.date));
-        writeJSON(DIARY_KEY, next);
-        return next;
-      });
-    },
-    [],
-  );
+  const addEntry = useCallback((entry: Omit<DiaryEntry, "id">) => {
+    const base = diarySnapshot ?? [];
+    // Уникальный id без коллизий при удалении и повторном добавлении в ту же дату
+    const id = `${entry.date}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    publishDiary([{ ...entry, id }, ...base]);
+  }, []);
 
-  const updateEntry = useCallback(
-    (id: string, patch: Partial<Omit<DiaryEntry, "id">>) => setEntries((prev) => {
-      const next = prev.map((e) => (e.id === id ? { ...e, ...patch } : e));
-      next.sort((a, b) => b.date.localeCompare(a.date));
-      writeJSON(DIARY_KEY, next);
-      return next;
-    }),
-    [],
-  );
+  const updateEntry = useCallback((id: string, patch: Partial<Omit<DiaryEntry, "id">>) => {
+    const base = diarySnapshot ?? [];
+    publishDiary(base.map((e) => (e.id === id ? { ...e, ...patch } : e)));
+  }, []);
 
-  const deleteEntry = useCallback(
-    (id: string) => setEntries((prev) => {
-      const next = prev.filter((e) => e.id !== id);
-      writeJSON(DIARY_KEY, next);
-      return next;
-    }),
-    [],
-  );
+  const deleteEntry = useCallback((id: string) => {
+    const base = diarySnapshot ?? [];
+    publishDiary(base.filter((e) => e.id !== id));
+  }, []);
 
   // Сколько раз каждая техника отработана (для рекомендаций «повтори»)
   const practiceCount = useCallback(
@@ -387,6 +399,7 @@ async function withTimeout<T>(p: PromiseLike<T>, ms: number): Promise<T | null> 
 
 async function trySyncFromCloud(): Promise<ProgressMap | null> {
   try {
+    if (!hasConsent()) return null;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 
@@ -418,6 +431,7 @@ async function trySyncFromCloud(): Promise<ProgressMap | null> {
 
 async function trySyncNotesFromCloud(): Promise<NotesMap | null> {
   try {
+    if (!hasConsent()) return null;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 
@@ -467,6 +481,7 @@ async function trySyncNotesToCloud(notes: NotesMap): Promise<void> {
 
 async function trySyncFavoritesFromCloud(): Promise<FavoritesMap | null> {
   try {
+    if (!hasConsent()) return null;
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 

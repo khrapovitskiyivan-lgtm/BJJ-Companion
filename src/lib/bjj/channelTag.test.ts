@@ -34,6 +34,15 @@ describe("matchCaption", () => {
     const m = matchCaption("Спайдер свип, треугольник, омоплата", idx);
     expect(m.ids).toEqual(expect.arrayContaining([31, 33]));
   });
+  it("не уводит неоднозначный однословный алиас «лапела» в Брабо", () => {
+    const m = matchCaption("Работа с лапелой в открытом гарде", idx);
+    expect(m.ids).not.toContain(204);
+  });
+  it("распознаёт 3-символьные термины БЖЖ (длр, rnc, slx, аши)", () => {
+    expect(matchCaption("Вход в длр против стоящего", idx).ids).toContain(8);
+    expect(matchCaption("Забираем спину и делаем rnc", idx).ids).toContain(42);
+    expect(matchCaption("Выход в slx из открытого гарда", idx).ids).toContain(300);
+  });
 });
 
 describe("missingTags", () => {

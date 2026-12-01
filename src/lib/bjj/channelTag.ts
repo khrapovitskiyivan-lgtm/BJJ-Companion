@@ -48,8 +48,12 @@ export function techniqueTag(t: Pick<Technique, "label">): string {
 
 const norm = (s: string) =>
   s.toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
-// грубый стемминг под русские окончания: «омоплату» = «омоплата»
-const stem = (w: string) => (w.length <= 4 ? w : w.slice(0, Math.max(4, w.length - 2)));
+// грубый стемминг под русские окончания: «омоплату» = «омоплата».
+// Слова до 5 букв не режем, чтобы не склеивать разные термины («ситаут» vs «ситап», «спрол» -> «спро»).
+const stem = (w: string) => (w.length <= 5 ? w : w.slice(0, Math.max(5, w.length - 2)));
+
+// Явный белый список 3-символьных терминов БЖЖ (точное совпадение по целому токену)
+const SHORT_EXACT = new Set(["длр", "dlr", "rnc", "рнк", "рнц", "упа", "апа", "upa", "slx", "слх", "аши", "411"]);
 
 // Одиночные общие слова не засчитываем без хэштега: слишком часто встречаются
 // в подписях не как название приёма («выход за спину», «из гарда»).
@@ -72,17 +76,33 @@ export function buildChannelIndex(techniques: Technique[]): ChannelIndex {
     const id = byTag.get(canon);
     if (id !== undefined && !byTag.has(own)) byTag.set(own, id);
   }
-  const phrases: ChannelIndex["phrases"] = [];
+  const rawPhrases: ChannelIndex["phrases"] = [];
+  const singleStemOwners = new Map<string, Set<number>>();
   for (const t of techniques) {
     const names = new Set([t.nameRu, t.nameEn, t.label.split(" - ")[0], ...(t.aliases ?? [])]);
     for (const n of names) {
       const toks = norm(n ?? "");
-      if (!toks.length || toks.join(" ").length < 4) continue;
-      const stems = toks.map(stem);
+      if (!toks.length) continue;
+      const isShortWhitelisted = toks.length === 1 && SHORT_EXACT.has(toks[0]);
+      if (!isShortWhitelisted && toks.join(" ").length < 4) continue;
+      const stems = isShortWhitelisted ? toks : toks.map(stem);
       if (stems.length === 1 && GENERIC.has(stems[0])) continue;
-      phrases.push({ stems, id: t.id });
+      if (stems.length === 1) {
+        let owners = singleStemOwners.get(stems[0]);
+        if (!owners) {
+          owners = new Set();
+          singleStemOwners.set(stems[0], owners);
+        }
+        owners.add(t.id);
+      }
+      rawPhrases.push({ stems, id: t.id });
     }
   }
+  // Однословные алиасы, которые встречаются у 2+ разных техник (напр. «лапель», «слайсер»),
+  // исключаем из авто-матчинга канала, чтобы они не уводили посты в случайную первую карточку.
+  const phrases = rawPhrases.filter(
+    (p) => p.stems.length > 1 || (singleStemOwners.get(p.stems[0])?.size ?? 0) === 1,
+  );
   // длинные фразы первыми: «треугольник из гарда» важнее «треугольник»
   phrases.sort((a, b) => b.stems.length - a.stems.length);
   return { byTag, phrases };

@@ -182,7 +182,10 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
                   variant="secondary"
                   size="sm"
                   className="mt-2"
-                  onClick={() => update({ consentChoice: "local", consentVersion: CONSENT_VERSION })}
+                  onClick={() => {
+                    update({ consentChoice: "local", consentVersion: CONSENT_VERSION });
+                    void logout();
+                  }}
                 >
                   Перейти в локальный режим
                 </Button>

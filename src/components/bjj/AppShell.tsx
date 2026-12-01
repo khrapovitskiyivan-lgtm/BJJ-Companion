@@ -76,21 +76,53 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
     document.documentElement.classList.toggle("dark", profile.theme === "dark");
   }, [profile.theme, hydrated]);
 
-  // Ловим код приглашения партнёра сразу при запуске — ДО гейта/онбординга, пока
-  // start_param ещё доступен. Показ промпта — позже, в PartnersBlock (после онбординга).
+  // Ловим код приглашения партнёра сразу при запуске - ДО гейта/онбординга, пока
+  // start_param ещё доступен. Ждём готовности Telegram SDK, если он ещё грузится.
   useEffect(() => {
     if (!hydrated) return;
-    const code = getStartParam();
-    if (code && /^[A-Z0-9]{8}$/.test(code)) setPendingInvite(code);
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const check = () => {
+      const code = getStartParam();
+      if (code && /^[A-Z0-9]{8}$/.test(code)) {
+        setPendingInvite(code);
+        return;
+      }
+      if (!isTelegram() && tries++ < 20) {
+        timer = setTimeout(check, 120);
+      }
+    };
+    check();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [hydrated]);
 
-  // Ссылка на карточку (startapp=t<id>): новичок сначала проходит онбординг, потом в карточку
+  // Ссылка на карточку (startapp=t<id>): новичок сначала проходит онбординг и гейт согласия, потом в карточку.
+  // Ждём загрузки Telegram SDK, чтобы не потерять start_param на медленной сети.
   useEffect(() => {
-    if (!hydrated || !profile.onboardingDone || deepLinkDone) return;
-    const id = techniqueFromStartParam(getStartParam());
-    deepLinkDone = true;
-    if (id !== null && TECH_BY_ID[id]) void navigate({ to: "/technique/$id", params: { id: String(id) } });
-  }, [hydrated, profile.onboardingDone, navigate]);
+    if (!hydrated || !profile.onboardingDone || !hasConsent() || deepLinkDone) return;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const check = () => {
+      const raw = getStartParam();
+      const id = techniqueFromStartParam(raw);
+      if (id !== null && TECH_BY_ID[id]) {
+        deepLinkDone = true;
+        void navigate({ to: "/technique/$id", params: { id: String(TECH_BY_ID[id].id) } });
+        return;
+      }
+      if (raw !== null || isTelegram() || tries++ >= 20) {
+        deepLinkDone = true;
+        return;
+      }
+      timer = setTimeout(check, 120);
+    };
+    check();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [hydrated, profile.onboardingDone, profile.consentVersion, navigate]);
 
   // Анонимный отчёт в глобальную статистику (device_id + пояс); троттлинг внутри
   useEffect(() => {

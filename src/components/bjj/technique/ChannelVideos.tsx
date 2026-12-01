@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, PlayCircle, Send } from "lucide-react";
 import { getTelegram, isTelegram } from "@/lib/telegram";
 import { supabase } from "@/lib/supabase";
+import { stripAppLine } from "@/lib/bjj/channelTag";
 
 // Видео из Telegram-канала тренера: альбомы с тренировок, где упоминается техника.
 // Один альбом может стоять в нескольких техниках (на тренировке разбирали связку).
@@ -20,9 +21,14 @@ interface ChannelData {
 
 let cache: Promise<ChannelData> | null = null;
 function loadChannel(): Promise<ChannelData> {
-  cache ??= import("@/lib/bjj/generated/channel-videos.json").then(
-    (m) => m.default as unknown as ChannelData,
-  );
+  if (!cache) {
+    cache = import("@/lib/bjj/generated/channel-videos.json")
+      .then((m) => m.default as unknown as ChannelData)
+      .catch(() => {
+        cache = null;
+        return { channel: "myownbjj", byTechnique: {} };
+      });
+  }
   return cache;
 }
 
@@ -35,7 +41,8 @@ async function loadLive(techniqueId: number): Promise<ChannelAlbum[]> {
     const { data, error } = await supabase.rpc("bjj_channel_videos", { p_tech: techniqueId });
     if (error || !Array.isArray(data)) return [];
     return (data as { post: number; videos: number; posted_at: string | null; caption: string | null }[]).map((r) => {
-      const first = (r.caption ?? "").replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim().split(String.fromCharCode(10))[0];
+      const clean = stripAppLine(r.caption ?? "");
+      const first = clean.replace(/\s*#[\p{L}\p{N}_]+/gu, "").trim().split(String.fromCharCode(10))[0];
       return {
         post: Number(r.post),
         videos: r.videos,

@@ -1,5 +1,13 @@
+import { timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { handleChannelPost, type TgChannelPost } from "@/lib/channelBot";
+
+function secretMatches(got: string | null, expected: string): boolean {
+  if (!got) return false;
+  const a = Buffer.from(got);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 // Вебхук Telegram-бота (@companionminiapp_bot): вступительное сообщение на /start.
 // Токен и секрет живут в env БЕЗ префикса VITE_ — на сервере, в бандл не попадают.
@@ -74,7 +82,7 @@ const REPLIES: Record<string, { text: string; reply_markup: unknown }> = {
 };
 
 interface TgUpdate {
-  message?: { chat?: { id?: number }; text?: string };
+  message?: { chat?: { id?: number; type?: string }; text?: string };
   channel_post?: TgChannelPost;
   edited_channel_post?: TgChannelPost;
 }
@@ -85,6 +93,7 @@ async function sendGuide(chatId: number, token: string, caption: string): Promis
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ chat_id: chatId, document: GUIDE_URL, caption }),
+    signal: AbortSignal.timeout(5000),
   });
 }
 
@@ -157,7 +166,7 @@ export const Route = createFileRoute("/api/tg-webhook")({
         const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
         // без секрета не принимаем ничего: иначе любой шлёт поддельные апдейты
         if (!token || !secret) return new Response("not configured", { status: 503 });
-        if (request.headers.get("x-telegram-bot-api-secret-token") !== secret) {
+        if (!secretMatches(request.headers.get("x-telegram-bot-api-secret-token"), secret)) {
           return new Response("forbidden", { status: 403 });
         }
         try {
@@ -167,6 +176,10 @@ export const Route = createFileRoute("/api/tg-webhook")({
           if (post) {
             await handleChannelPost(post, token);
             return new Response("ok");
+          }
+          // личные команды обрабатываем только в private-чатах (в группах web_app-кнопки и /mute ломаются)
+          if (update.message?.chat?.type && update.message.chat.type !== "private") {
+            return Response.json({ ok: true });
           }
           const chatId = update.message?.chat?.id;
           const text = update.message?.text ?? "";
@@ -180,6 +193,7 @@ export const Route = createFileRoute("/api/tg-webhook")({
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ chat_id: chatId, text: ok ? muteCmd.ok : muteCmd.fail }),
+              signal: AbortSignal.timeout(5000),
             });
           } else if (chatId && PAUSE_REPLIES[command]) {
             const pc = PAUSE_REPLIES[command];
@@ -188,6 +202,7 @@ export const Route = createFileRoute("/api/tg-webhook")({
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ chat_id: chatId, text: ok ? pc.ok : pc.fail }),
+              signal: AbortSignal.timeout(5000),
             });
           } else if (chatId && command === "/guide") {
             await sendGuide(chatId, token, "Инструкция: как пользоваться BJJ Companion.");
@@ -196,13 +211,15 @@ export const Route = createFileRoute("/api/tg-webhook")({
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ chat_id: chatId, text: reply.text, reply_markup: reply.reply_markup }),
+              signal: AbortSignal.timeout(5000),
             });
             // На /start прикладываем PDF-инструкцию вместе с приветствием
             if (command === "/start") {
               await sendGuide(chatId, token, "Подробная инструкция по приложению.");
             }
           }
-        } catch {
+        } catch (err) {
+          console.error("[tg-webhook] unhandled error:", err);
           // битый апдейт: отвечаем 200, чтобы Telegram не заваливал ретраями
         }
         return Response.json({ ok: true });

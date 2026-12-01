@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase } from "@/lib/supabase";
 import { Button, Sheet } from "@/components/bjj/ui";
 import { Mail, Lock, AlertCircle } from "lucide-react";
 
