@@ -6,14 +6,14 @@ function entry(date: string): DiaryEntry {
   return { id: date + Math.random(), date, techniqueIds: [1] };
 }
 
-// База строки чата: свежая, не замьючена, частота 3, неделя пустая
+// База строки чата: свежая, не замьючена, частота 3, пользователь уже вёл дневник ранее
 function row(patch: Partial<TgChatRow> = {}): TgChatRow {
   return {
     tg_user_id: 1,
     frequency: 3,
     week_start: "2026-07-13",
     week_done: 0,
-    last_entry: null,
+    last_entry: "2026-07-10",
     training_days: null,
     muted: false,
     last_ping: null,
@@ -135,20 +135,30 @@ describe("decide: вечерний soft-пинг", () => {
     expect(d.kind === "soft" && d.text).toContain("Была тренировка");
   });
 
-  it("второй soft теперь проходит (кап вечерних нуджей = 3)", () => {
-    const r = row({ soft_ping_week: MONDAY, soft_ping_count: 2 });
+  it("второй soft проходит (кап вечерних нуджей = 2)", () => {
+    const r = row({ soft_ping_week: MONDAY, soft_ping_count: 1 });
     expect(decide(r, "2026-07-13", 1, MONDAY).kind).toBe("soft");
   });
 
-  it("кап 3/нед: четвёртый вечерний нудж -> тишина", () => {
-    const r = row({ soft_ping_week: MONDAY, soft_ping_count: 3 });
+  it("кап 2/нед: третий вечерний нудж -> тишина", () => {
+    const r = row({ soft_ping_week: MONDAY, soft_ping_count: 2 });
     expect(decide(r, "2026-07-13", 1, MONDAY).kind).toBe("none");
   });
 
   it("кап распространяется и на remind (не только soft)", () => {
     // ср пустой недели: need 3 >= after 3 -> обычно remind, но недельный кап исчерпан
-    const r = row({ soft_ping_week: MONDAY, soft_ping_count: 3 });
+    const r = row({ soft_ping_week: MONDAY, soft_ping_count: 2 });
     expect(decide(r, "2026-07-15", 3, MONDAY).kind).toBe("none");
+  });
+
+  it("не пингуем два вечера подряд (минимум через день)", () => {
+    const r = row({ last_ping: "2026-07-14" });
+    expect(decide(r, "2026-07-15", 3, MONDAY).kind).toBe("none");
+    expect(decide(r, "2026-07-16", 4, MONDAY).kind).toBe("remind");
+  });
+
+  it("если пользователь ни разу не вёл дневник (last_entry=null) -> тишина", () => {
+    expect(decide(row({ last_entry: null }), "2026-07-15", 3, MONDAY).kind).toBe("none");
   });
 
   it("счётчик прошлой недели не считается (сброс)", () => {
@@ -172,10 +182,10 @@ describe("decide: вечерний soft-пинг", () => {
 });
 
 describe("decide: глушители", () => {
-  it("muted, нет частоты, уже пинговали сегодня, ушёл 21+ день", () => {
+  it("muted, нет частоты, уже пинговали сегодня, ушёл 14+ дней", () => {
     expect(decide(row({ muted: true, week_done: 0 }), "2026-07-15", 3, MONDAY).kind).toBe("none");
     expect(decide(row({ frequency: null }), "2026-07-15", 3, MONDAY).kind).toBe("none");
     expect(decide(row({ last_ping: "2026-07-15" }), "2026-07-15", 3, MONDAY).kind).toBe("none");
-    expect(decide(row({ updated_at: "2026-06-20T10:00:00+00:00" }), "2026-07-15", 3, MONDAY).kind).toBe("none");
+    expect(decide(row({ updated_at: "2026-06-30T10:00:00+00:00" }), "2026-07-15", 3, MONDAY).kind).toBe("none");
   });
 });

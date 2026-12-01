@@ -52,9 +52,11 @@ export type CronDecision =
   | { kind: "none" }
   | { kind: "remind" | "recap" | "soft"; text: string };
 
-export const EVENING_CAP = 3; // макс вечерних нуджей (remind + soft) в неделю
+export const EVENING_CAP = 2; // макс вечерних нуджей (remind + soft) в неделю
+const MIN_GAP_DAYS = 2; // не пингуем два вечера подряд (минимум через день)
+const STALE_DAYS = 14; // 14 дней не открывал приложение - отступаем, не спамим
 const SOFT_TEXT =
-  "Была тренировка сегодня? Запиши, что показали — потом разберёшь в приложении. Отключить: /mute";
+  "Была тренировка сегодня? Отметь в дневнике за пару тапов, чтобы не забыть. Отключить: /mute";
 
 function dayWord(n: number): string {
   if (n === 1) return "день";
@@ -62,16 +64,18 @@ function dayWord(n: number): string {
   return "дней";
 }
 
-// Решение по одному чату. dow: 1=Пн..7=Вс (по МСК), mondayIso — понедельник текущей недели.
-// Тренировочные дни — из row.training_days (0=Пн..6=Вс); пусто/null = дефолт Пн-Сб.
+// Решение по одному чату. dow: 1=Пн..7=Вс (по МСК), mondayIso - понедельник текущей недели.
+// Тренировочные дни - из row.training_days (0=Пн..6=Вс); пусто/null = дефолт Пн-Сб.
 export function decide(row: TgChatRow, todayIso: string, dow: number, mondayIso: string): CronDecision {
   if (row.muted || !row.frequency) return { kind: "none" };
-  if (row.paused_until && todayIso <= row.paused_until) return { kind: "none" }; // на паузе — молчим
+  if (row.paused_until && todayIso <= row.paused_until) return { kind: "none" }; // на паузе - молчим
   if (row.last_ping === todayIso) return { kind: "none" }; // не чаще раза в день
+  // Тем, кто ещё ни разу не записывал тренировку, напоминания не шлём (защита от мьюта при первом заходе)
+  if (!row.last_entry) return { kind: "none" };
 
-  // 21 день не открывал приложение — ушёл, не спамим
+  // 14 дней не открывал приложение - ушёл, не спамим
   const staleMs = Date.parse(todayIso) - Date.parse(row.updated_at);
-  if (Number.isNaN(staleMs) || staleMs > 21 * 86_400_000) return { kind: "none" };
+  if (Number.isNaN(staleMs) || staleMs > STALE_DAYS * 86_400_000) return { kind: "none" };
 
   // Счётчик недели актуален, только если приложение открывали на этой неделе
   const fresh = row.week_start === mondayIso;
@@ -84,35 +88,40 @@ export function decide(row: TgChatRow, todayIso: string, dow: number, mondayIso:
 
   // Воскресенье: итог недели (конец календарной недели)
   if (d0 === 6) {
-    if (!fresh) return { kind: "none" }; // неактивная неделя — нечего подводить
+    if (!fresh) return { kind: "none" }; // неактивная неделя - нечего подводить
     const text =
       done >= quota
-        ? `Неделя закрыта: ${done} из ${quota}. 3 минуты — открой «Сегодня» и повтори, что показывали.`
-        : `На этой неделе ${done} из ${quota}. 3 минуты — открой «Сегодня» и повтори перед новой неделей.`;
+        ? `Неделя закрыта: ${done} из ${quota}. Открой «Сегодня» на 3 минуты и повтори, что показывали.`
+        : `На этой неделе ${done} из ${quota}. Открой «Сегодня» на 3 минуты и повтори перед новой неделей.`;
     return { kind: "recap", text };
   }
 
-  // Не тренировочный день — молчим
+  // Не тренировочный день - молчим
   if (!set.has(d0)) return { kind: "none" };
+
+  // Пауза между вечерними пингами: не пишем два дня подряд
+  if (row.last_ping) {
+    const gapMs = Date.parse(todayIso) - Date.parse(row.last_ping);
+    if (!Number.isNaN(gapMs) && gapMs < MIN_GAP_DAYS * 86_400_000) return { kind: "none" };
+  }
 
   // Оставшиеся тренировочные дни строго после сегодня (до вс включительно)
   let after = 0;
   for (let d = d0 + 1; d <= 6; d++) if (set.has(d)) after++;
-  // Сегодня последний тренировочный день недели — к вечеру окно прошло, молчим
+  // Сегодня последний тренировочный день недели - к вечеру окно прошло, молчим
   if (after === 0) return { kind: "none" };
 
   // Горит, когда будущих тренировочных дней уже не хватает на недостающие тренировки
   const need = quota - done;
   if (need <= 0) return { kind: "none" };
   if (row.last_entry === todayIso) return { kind: "none" }; // сегодня уже отметился
-  // Общий недельный кап вечерних нуджей (remind + soft): после нескольких
-  // проигнорированных нуджей отступаем, иначе дрейфующий пользователь -> mute.
+  // Общий недельный кап вечерних нуджей (remind + soft = 2/нед)
   const usedThisWeek = row.soft_ping_week === mondayIso ? row.soft_ping_count : 0;
   if (usedThisWeek >= EVENING_CAP) return { kind: "none" };
   if (need < after) {
     // План не горит: мягкий вечерний нудж
     return { kind: "soft", text: SOFT_TEXT };
   }
-  const text = `План недели под угрозой: ${done} из ${quota}, осталось ${after} ${dayWord(after)} до конца недели. Тренировался — отметь в два тапа. Отключить напоминания: /mute`;
+  const text = `На этой неделе ${done} из ${quota}, впереди ещё ${after} ${dayWord(after)}. Если тренировался, отметь в два тапа. Отключить: /mute`;
   return { kind: "remind", text };
 }
