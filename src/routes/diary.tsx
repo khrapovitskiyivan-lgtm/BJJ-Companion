@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/bjj/AppShell";
 import { ActivityHeatmap } from "@/components/bjj/ActivityHeatmap";
 import { CharacterSheet } from "@/components/bjj/CharacterSheet";
@@ -8,6 +8,7 @@ import { TechniqueChip } from "@/components/bjj/TechniqueCard";
 import { Button, Chip, EmptyState, PageHeader } from "@/components/bjj/ui";
 import { computeEntryReward, type EntryReward } from "@/lib/bjj/reward";
 import { computeEntryXpReward, type EntryXpReward } from "@/lib/bjj/xp";
+import { topCatchers, defensesFor } from "@/lib/bjj/caught";
 import { track } from "@/lib/bjj/telemetry";
 import { useDiary, useProfile, useProgress, useReviewed } from "@/lib/bjj/store";
 import { hapticSuccess } from "@/lib/telegram";
@@ -287,6 +288,16 @@ function Diary() {
     resetForm();
   };
 
+  // Топ сабмишенов, на которые ловили за последние 30 дней, с прямым выходом на защиты
+  const topCaught = useMemo(() => {
+    const sinceMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    return topCatchers(entries, 3, { sinceMs }).map((c) => ({
+      tech: TECH_BY_ID[c.id],
+      count: c.count,
+      defense: defensesFor(c.id, TECHNIQUES, 1)[0] ?? null,
+    })).filter((x) => Boolean(x.tech));
+  }, [entries]);
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -310,6 +321,34 @@ function Diary() {
           onSetFrequency={() => setSheetOpen(true)}
         />
       )}
+
+      {/* На чём тебя ловят (30 дней) -> быстрый переход к защите */}
+      {hydrated && topCaught.length > 0 && !adding && (
+        <section className="rounded-2xl border border-border bg-card p-3.5">
+          <div className="flex items-center gap-1.5 text-xs font-semibold">
+            <ShieldAlert className="h-4 w-4 text-destructive/80" />
+            <span>Чаще всего ловили за 30 дней</span>
+          </div>
+          <ul className="mt-2 space-y-1.5">
+            {topCaught.map(({ tech, count, defense }) => (
+              <li key={tech.id} className="flex items-center justify-between gap-2 text-xs">
+                <span className="min-w-0 truncate">
+                  {tech.nameRu} <span className="text-muted-foreground">({count})</span>
+                </span>
+                {defense && (
+                  <Link
+                    to="/technique/$id"
+                    params={{ id: String(defense.id) }}
+                    className="shrink-0 font-medium text-primary hover:underline"
+                  >
+                    Защита →
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {sheetOpen && <CharacterSheet onClose={() => setSheetOpen(false)} />}
       {reward && (
         <EntryRewardSheet
@@ -323,9 +362,25 @@ function Diary() {
       {/* Форма новой тренировки */}
       {adding && (
         <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
-          <p className="text-sm font-semibold">
-            {editingId ? "Редактировать тренировку" : "Новая тренировка"}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold">
+              {editingId ? "Редактировать тренировку" : "Новая тренировка"}
+            </p>
+            {!editingId && entries.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const last = entries[0];
+                  setPicked(last.techniqueIds);
+                  if (last.rounds) setRounds(last.rounds);
+                  if (last.intensity) setIntensity(last.intensity);
+                }}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Повторить прошлую
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <CalendarDays className="h-4 w-4 text-muted-foreground" />
             <input

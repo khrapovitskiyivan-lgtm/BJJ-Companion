@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/bjj/AppShell";
 import { TechniqueCard } from "@/components/bjj/TechniqueCard";
-import { useProfile, useProgress } from "@/lib/bjj/store";
+import { useNotes, useProfile, useProgress } from "@/lib/bjj/store";
 import { filterTechniques } from "@/lib/bjj/workout";
 import { ReverseSearch } from "@/components/bjj/ReverseSearch";
 import { TECHNIQUES } from "@/lib/bjj/data";
@@ -51,6 +51,12 @@ function LibraryPage() {
 function Library() {
   const { profile, hydrated } = useProfile();
   const { progress, cycleStatus } = useProgress();
+  const { notes } = useNotes();
+  const [onlyNotes, setOnlyNotes] = useState(false);
+  const notesCount = useMemo(
+    () => Object.values(notes).filter((v) => typeof v === "string" && v.trim().length > 0).length,
+    [notes],
+  );
 
   // Дефолтные значения из профиля (для сброса и сравнения)
   const defaultGiMode: "both" | "gi" | "nogi" =
@@ -87,17 +93,16 @@ function Library() {
   }, [search, belts, giMode, group, page]);
 
   // ✅ Фильтрация техник
-  const filtered = useMemo(
-    () =>
-      filterTechniques({
-        belts,
-        gi: giMode === "gi" || giMode === "both" ? true : undefined,
-        noGi: giMode === "nogi" || giMode === "both" ? true : undefined,
-        group,
-        search,
-      }),
-    [belts, giMode, group, search],
-  );
+  const filtered = useMemo(() => {
+    const base = filterTechniques({
+      belts: onlyNotes ? [] : belts,
+      gi: onlyNotes ? undefined : giMode === "gi" || giMode === "both" ? true : undefined,
+      noGi: onlyNotes ? undefined : giMode === "nogi" || giMode === "both" ? true : undefined,
+      group: onlyNotes ? "all" : group,
+      search,
+    });
+    return onlyNotes ? base.filter((t) => Boolean(notes[t.id]?.trim())) : base;
+  }, [belts, giMode, group, search, onlyNotes, notes]);
 
   // ✅ Пагинация
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -186,14 +191,27 @@ function Library() {
         )}
       </div>
 
-      {/* Обратный поиск для новичка: не знаешь названия -> опиши, что случилось */}
-      <button
-        type="button"
-        onClick={() => setShowReverse(true)}
-        className="-mt-1 self-start text-xs text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
-      >
-        Не знаешь названия? Найди приём по описанию
-      </button>
+      {/* Обратный поиск + фильтр «Мои заметки» */}
+      <div className="-mt-1 flex flex-wrap items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setShowReverse(true)}
+          className="text-xs text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
+        >
+          Не знаешь названия? Найди приём по описанию
+        </button>
+        {(notesCount > 0 || onlyNotes) && (
+          <Chip
+            active={onlyNotes}
+            onClick={() => {
+              setOnlyNotes((v) => !v);
+              resetPage();
+            }}
+          >
+            Мои заметки ({notesCount})
+          </Chip>
+        )}
+      </div>
       {showReverse && <ReverseSearch onClose={() => setShowReverse(false)} />}
 
       {/* Belt filter */}

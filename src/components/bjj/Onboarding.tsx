@@ -18,11 +18,12 @@ import { BELT_LABEL, BELT_LABEL_EN, BELT_ORDER, GROUP_LABEL } from "@/lib/bjj/co
 import { TECHNIQUES } from "@/lib/bjj/data";
 import { Button, IconButton } from "@/components/bjj/ui";
 
-type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+type Step = 0 | 1 | 2;
 
-// === ONBOARDING: 7 шагов ===
-// knownIds — техники, которые пользователь уже знает: помечаются «изучено», чтобы
-// стартовый экран не был пустым и рекомендации сразу отталкивались от них.
+// === ONBOARDING: 2 шага для белого пояса, 3 шага для синего и выше ===
+// Шаг 0: Пояс + формат (Ги/Но-ги)
+// Шаг 1: Цель + частота тренировок
+// Шаг 2 (только не-белые пояса): знакомые техники для засева прогресса
 export function Onboarding({
   onDone,
 }: {
@@ -30,115 +31,167 @@ export function Onboarding({
 }) {
   const [step, setStep] = useState<Step>(0);
   const [belt, setBelt] = useState<Belt>("white");
-  // без предвыбора: пользователь выбирает формат сам (шаг не пройти, пока не выбран хотя бы один)
-  const [gi, setGi] = useState(false);
-  const [noGi, setNoGi] = useState(false);
-  const [goal, setGoal] = useState<Goal | null>(null);
-  const [frequency, setFrequency] = useState<Frequency | null>(null);
+  const [gi, setGi] = useState(true);
+  const [noGi, setNoGi] = useState(true);
+  const [goal, setGoal] = useState<Goal | null>("hobby");
+  const [frequency, setFrequency] = useState<Frequency | null>(3);
   const [known, setKnown] = useState<number[]>([]);
 
-  const totalSteps = 7;
+  const totalSteps = belt === "white" ? 2 : 3;
+  const lastStep = (totalSteps - 1) as Step;
   const progress = ((step + 1) / totalSteps) * 100;
 
   const canProceed = () => {
-    if (step === 2) return gi || noGi;
-    if (step === 3) return goal !== null;
-    if (step === 4) return frequency !== null;
+    if (step === 0) return gi || noGi;
+    if (step === 1) return goal !== null && frequency !== null;
     return true;
+  };
+
+  const finish = () => {
+    onDone(
+      {
+        belt,
+        gi,
+        noGi,
+        goal: goal || undefined,
+        frequency: frequency || undefined,
+        onboardedAt: new Date().toISOString(),
+      },
+      belt === "white" ? [] : known,
+    );
   };
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      {/* Прогресс-бар сверху */}
-      <div className="fixed top-0 left-0 right-0 h-1 bg-muted">
+      {/* Прогресс-бар сверху с учётом Telegram safe-area */}
+      <div
+        className="fixed left-0 right-0 z-20 h-1 bg-muted"
+        style={{ top: "calc(env(safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))" }}
+      >
         <div
           className="h-full bg-primary transition-all duration-300"
           style={{ width: `${progress}%` }}
         />
       </div>
 
-      <div className="mx-auto flex min-h-dvh max-w-xl flex-col justify-between px-6 py-10">
+      <div
+        className="mx-auto flex min-h-dvh max-w-xl flex-col justify-between px-6"
+        style={{
+          paddingTop: "calc(2.25rem + env(safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px))",
+          paddingBottom: "calc(2rem + env(safe-area-inset-bottom, 0px))",
+        }}
+      >
         {/* Индикатор шага */}
         <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>Шаг {step + 1} из {totalSteps}</span>
-          {step > 0 && step < 6 && (
+          {step > 0 ? (
             <button
               type="button"
               onClick={() => setStep((s) => (s - 1) as Step)}
-              className="flex items-center gap-1 hover:text-foreground transition-colors"
+              className="flex min-h-9 items-center gap-1 transition-colors hover:text-foreground"
             >
               <ChevronLeft className="h-4 w-4" />
               Назад
             </button>
+          ) : (
+            <span className="font-medium text-primary">BJJ Companion</span>
           )}
+          <span>Шаг {step + 1} из {totalSteps}</span>
         </div>
 
         {/* Контент шагов */}
-        <div className="flex-1 flex flex-col justify-center py-8">
-          {step === 0 && <WelcomeScreen />}
+        <div className="flex flex-1 flex-col justify-center space-y-6 py-6">
+          {step === 0 && (
+            <div className="space-y-6">
+              <BeltStep belt={belt} setBelt={setBelt} />
+              <div className="space-y-2">
+                <p className="text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Формат тренировок
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGi((v) => !v)}
+                    className={`rounded-2xl border-2 px-4 py-3 text-sm font-semibold transition-all ${
+                      gi ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-foreground"
+                    }`}
+                  >
+                    Ги (в куртке)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNoGi((v) => !v)}
+                    className={`rounded-2xl border-2 px-4 py-3 text-sm font-semibold transition-all ${
+                      noGi ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-foreground"
+                    }`}
+                  >
+                    Но-ги (без ги)
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {step === 1 && (
-            <BeltStep belt={belt} setBelt={setBelt} />
+            <div className="space-y-6">
+              <GoalStep goal={goal} setGoal={setGoal} />
+              <div className="space-y-2">
+                <p className="text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Тренировок в неделю
+                </p>
+                <div className="grid grid-cols-4 gap-2">
+                  {([1, 2, 3, 4] as Frequency[]).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setFrequency(f)}
+                      className={`rounded-2xl border-2 py-2.5 text-sm font-semibold transition-all ${
+                        frequency === f
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border bg-card text-foreground"
+                      }`}
+                    >
+                      {f === 4 ? "4+" : f}×
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           )}
 
           {step === 2 && (
-            <StyleStep gi={gi} setGi={setGi} noGi={noGi} setNoGi={setNoGi} />
-          )}
-
-          {step === 3 && (
-            <GoalStep goal={goal} setGoal={setGoal} />
-          )}
-
-          {step === 4 && (
-            <FrequencyStep frequency={frequency} setFrequency={setFrequency} />
-          )}
-
-          {step === 5 && (
             <KnownStep belt={belt} known={known} setKnown={setKnown} />
-          )}
-
-          {step === 6 && (
-            <FinalScreen belt={belt} gi={gi} noGi={noGi} goal={goal} knownCount={known.length} />
           )}
         </div>
 
-        {/* Навигация */}
-        <div className="mt-8 flex gap-2">
-          {step > 0 && step < 6 && (
-            <Button variant="secondary" size="lg" onClick={() => setStep((s) => (s - 1) as Step)} className="flex-1">
-              Назад
-            </Button>
-          )}
+        {/* Навигация: одна полноширинная кнопка */}
+        <div className="mt-4">
           <Button
             variant="primary"
             size="lg"
+            fullWidth
             disabled={!canProceed()}
             onClick={() => {
-              if (step < 6) {
+              if (step < lastStep) {
                 setStep((s) => (s + 1) as Step);
               } else {
-                onDone(
-                  {
-                    belt,
-                    gi,
-                    noGi,
-                    goal: goal || undefined,
-                    frequency: frequency || undefined,
-                    onboardedAt: new Date().toISOString(),
-                  },
-                  known,
-                );
+                finish();
               }
             }}
-            className="flex-1"
           >
-            {step === 6 ? "Начать" : step === 5 && known.length === 0 ? "Пропустить" : "Далее"}
+            {step === lastStep
+              ? step === 2 && known.length === 0
+                ? "Пропустить и начать"
+                : "Начать"
+              : "Далее"}
           </Button>
         </div>
       </div>
     </div>
   );
 }
+
+// Оставляем неиспользуемые шаги ниже неэкспортируемыми, чтобы не плодить лишний дифф
+void [WelcomeScreen, StyleStep, FrequencyStep, FinalScreen, BookOpen, Dumbbell, HelpCircle, ChevronRight, Sparkles, IconButton];
 
 // === ШАГ 0: Welcome-слайдер ===
 function WelcomeScreen() {
