@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { decide, type TgChatRow } from "@/lib/bjj/tgRemind";
 
@@ -8,6 +9,15 @@ import { decide, type TgChatRow } from "@/lib/bjj/tgRemind";
 
 const APP_URL = "https://bjj-companionkhr.vercel.app";
 const MSK_MS = 3 * 60 * 60 * 1000; // МСК = UTC+3, переходов на летнее время нет
+const PAGE_SIZE = 1000;
+
+function bearerMatches(got: string | null, expectedSecret: string): boolean {
+  const expected = `Bearer ${expectedSecret}`;
+  if (!got) return false;
+  const a = Buffer.from(got);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export const Route = createFileRoute("/api/tg-cron")({
   server: {
@@ -20,7 +30,7 @@ export const Route = createFileRoute("/api/tg-cron")({
         if (!cronSecret || !supaUrl || !serviceKey || !botToken) {
           return new Response("not configured", { status: 503 });
         }
-        if (request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+        if (!bearerMatches(request.headers.get("authorization"), cronSecret)) {
           return new Response("forbidden", { status: 403 });
         }
 
@@ -38,32 +48,59 @@ export const Route = createFileRoute("/api/tg-cron")({
           "Content-Type": "application/json",
         };
 
-        const rows = (await fetch(
-          `${supaUrl}/rest/v1/bjj_tg_chats?muted=eq.false&frequency=not.is.null&select=*`,
-          { headers: supaHeaders },
-        )
-          .then((r) => (r.ok ? r.json() : []))
-          .catch(() => [])) as TgChatRow[];
+        // Постраничное чтение bjj_tg_chats, чтобы не обрезаться на лимите PostgREST (1000 строк)
+        const rows: TgChatRow[] = [];
+        for (let offset = 0; offset < 20000; offset += PAGE_SIZE) {
+          const page = (await fetch(
+            `${supaUrl}/rest/v1/bjj_tg_chats?muted=eq.false&frequency=not.is.null&select=*&order=tg_user_id.asc`,
+            {
+              headers: { ...supaHeaders, Range: `${offset}-${offset + PAGE_SIZE - 1}` },
+              signal: AbortSignal.timeout(5000),
+            },
+          )
+            .then((r) => (r.ok ? r.json() : []))
+            .catch((err) => {
+              console.error("[tg-cron] fetch chats failed:", err);
+              return [];
+            })) as TgChatRow[];
+          rows.push(...page);
+          if (page.length < PAGE_SIZE) break;
+        }
 
         let sent = 0;
+        let mutedDead = 0;
+        let errors = 0;
         for (const row of rows) {
           const d = decide(row, todayIso, dow, mondayIso);
           if (d.kind === "none") continue;
-          // Воскресный итог ведёт на экран «Сегодня» (TodayAction), остальные — в дневник
+          // Воскресный итог ведёт на экран «Сегодня» (TodayAction), остальные - в дневник
           const btnUrl = d.kind === "recap" ? `${APP_URL}/progress` : `${APP_URL}/diary`;
           const btnText = d.kind === "recap" ? "Открыть Сегодня" : "Открыть дневник";
 
-          const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              chat_id: row.tg_user_id,
-              text: d.text,
-              reply_markup: {
-                inline_keyboard: [[{ text: btnText, web_app: { url: btnUrl } }]],
-              },
-            }),
-          }).catch(() => null);
+          const sendOne = () =>
+            fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                chat_id: row.tg_user_id,
+                text: d.text,
+                reply_markup: {
+                  inline_keyboard: [[{ text: btnText, web_app: { url: btnUrl } }]],
+                },
+              }),
+              signal: AbortSignal.timeout(5000),
+            }).catch((err) => {
+              console.error(`[tg-cron] sendMessage network error for ${row.tg_user_id}:`, err);
+              return null;
+            });
+
+          let res = await sendOne();
+          if (res?.status === 429) {
+            const body = (await res.json().catch(() => null)) as { parameters?: { retry_after?: number } } | null;
+            const waitSec = Math.min(body?.parameters?.retry_after ?? 1, 5);
+            await new Promise((r) => setTimeout(r, waitSec * 1000));
+            res = await sendOne();
+          }
 
           if (res?.ok) {
             sent++;
@@ -78,18 +115,29 @@ export const Route = createFileRoute("/api/tg-cron")({
               method: "PATCH",
               headers: { ...supaHeaders, Prefer: "return=minimal" },
               body: JSON.stringify(patch),
-            }).catch(() => {});
-          } else if (res?.status === 403) {
-            // пользователь заблокировал бота — больше не пытаемся
-            await fetch(`${supaUrl}/rest/v1/bjj_tg_chats?tg_user_id=eq.${row.tg_user_id}`, {
-              method: "PATCH",
-              headers: { ...supaHeaders, Prefer: "return=minimal" },
-              body: JSON.stringify({ muted: true }),
-            }).catch(() => {});
+              signal: AbortSignal.timeout(5000),
+            }).catch((err) => console.error(`[tg-cron] patch failed for ${row.tg_user_id}:`, err));
+          } else if (res?.status === 403 || res?.status === 400) {
+            const errText = res.status === 400 ? await res.text().catch(() => "") : "";
+            const isDead = res.status === 403 || /chat not found|user is deactivated/i.test(errText);
+            if (isDead) {
+              mutedDead++;
+              await fetch(`${supaUrl}/rest/v1/bjj_tg_chats?tg_user_id=eq.${row.tg_user_id}`, {
+                method: "PATCH",
+                headers: { ...supaHeaders, Prefer: "return=minimal" },
+                body: JSON.stringify({ muted: true }),
+                signal: AbortSignal.timeout(5000),
+              }).catch(() => {});
+            } else {
+              errors++;
+              console.error(`[tg-cron] HTTP 400 for ${row.tg_user_id}: ${errText}`);
+            }
+          } else {
+            errors++;
           }
         }
 
-        return Response.json({ ok: true, day: todayIso, dow, checked: rows.length, sent });
+        return Response.json({ ok: true, day: todayIso, dow, checked: rows.length, sent, mutedDead, errors });
       },
     },
   },

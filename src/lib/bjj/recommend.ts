@@ -7,6 +7,11 @@ import { TECH_BY_ID } from "./data";
 
 const beltIdx = (b: Belt) => BELT_ORDER.indexOf(b);
 
+function isLegalForBelt(legal: boolean | Belt, userBelt: Belt): boolean {
+  if (typeof legal === "boolean") return legal;
+  return beltIdx(userBelt) >= beltIdx(legal);
+}
+
 // Готовность техники: сколько её пререквизитов освоено
 export function readiness(t: Technique, progress: ProgressMap): { done: number; total: number; frac: number } {
   const total = t.prerequisites.length;
@@ -29,7 +34,11 @@ export function currentFocus(techniques: Technique[], progress: ProgressMap): Te
 }
 
 // Бонус техники под цель тренировок (мягкий приоритет сортировки, не фильтр)
-export function goalScore(t: Technique, opts?: { goal?: Goal; gi?: boolean; noGi?: boolean }): number {
+export function goalScore(
+  t: Technique,
+  opts?: { goal?: Goal; gi?: boolean; noGi?: boolean },
+  userBelt: Belt = "white",
+): number {
   if (!opts?.goal) return 0;
   if (opts.goal === "self-defense") {
     let s = 0;
@@ -39,7 +48,7 @@ export function goalScore(t: Technique, opts?: { goal?: Goal; gi?: boolean; noGi
   }
   if (opts.goal === "competition") {
     let s = 0;
-    const legal = opts.gi !== false ? t.legal_ibjjf_gi : t.legal_ibjjf_nogi;
+    const legal = opts.gi !== false ? isLegalForBelt(t.legal_ibjjf_gi, userBelt) : isLegalForBelt(t.legal_ibjjf_nogi, userBelt);
     if (t.points_ibjjf > 0 && legal) s += 2;
     if (t.legal_adcc) s += 1;
     return s;
@@ -57,7 +66,7 @@ export function goalScore(t: Technique, opts?: { goal?: Goal; gi?: boolean; noGi
 }
 
 // Следующая цель: не начатая, разблокированная, в пределах пояса пользователя.
-// Сортировка: пояс ↑, сложность ↑; разнообразие групп — round-robin.
+// Сортировка: пояс ↑, сложность ↑; разнообразие групп - round-robin.
 export function nextToLearn(
   techniques: Technique[],
   progress: ProgressMap,
@@ -66,15 +75,29 @@ export function nextToLearn(
   opts?: { goal?: Goal; gi?: boolean; noGi?: boolean },
 ): Technique[] {
   const myIdx = beltIdx(userBelt);
+  const doneCount = Object.values(progress).filter((s) => s === "done").length;
+  const wantGi = opts?.gi;
+  const wantNoGi = opts?.noGi;
+  const matchesFormat = (t: Technique) => {
+    if (wantGi === undefined && wantNoGi === undefined) return true;
+    const giOk = wantGi !== false && t.gi;
+    const noGiOk = wantNoGi !== false && t.noGi;
+    return giOk || noGiOk;
+  };
   const candidates = techniques.filter(
     (t) =>
       (progress[t.id] ?? "not_started") === "not_started" &&
       beltIdx(t.belt) <= myIdx &&
+      matchesFormat(t) &&
       isUnlocked(t, progress),
   );
+  // Новичку с белым поясом (< 5 освоенных техник) не ставим болевые на ноги в топ-рекомендации 1-го дня
+  const beginnerPenalty = (t: Technique) =>
+    userBelt === "white" && doneCount < 5 && t.tags.includes("leg_locks") ? -3 : 0;
+
   candidates.sort(
     (a, b) =>
-      goalScore(b, opts) - goalScore(a, opts) ||
+      goalScore(b, opts, userBelt) + beginnerPenalty(b) - (goalScore(a, opts, userBelt) + beginnerPenalty(a)) ||
       beltIdx(a.belt) - beltIdx(b.belt) ||
       a.difficulty - b.difficulty,
   );

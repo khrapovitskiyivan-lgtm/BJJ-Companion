@@ -50,6 +50,24 @@ describe("nextToLearn с целью", () => {
     const out = nextToLearn(ts, {}, "white", 2);
     expect(out[0].id).toBe(2);
   });
+
+  it("фильтрует по формату gi/noGi", () => {
+    const ts = [
+      tech(1, { gi: true, noGi: false }),
+      tech(2, { gi: false, noGi: true }),
+    ];
+    expect(nextToLearn(ts, {}, "white", 5, { gi: false, noGi: true }).map((t) => t.id)).toEqual([2]);
+    expect(nextToLearn(ts, {}, "white", 5, { gi: true, noGi: false }).map((t) => t.id)).toEqual([1]);
+  });
+
+  it("не рекомендует леглок белому поясу с нулевым прогрессом раньше базы", () => {
+    const ts = [
+      tech(49, { group: "submission", tags: ["leg_locks"], difficulty: 1 }),
+      tech(1, { group: "position", tags: ["fundamental"], difficulty: 1 }),
+    ];
+    const out = nextToLearn(ts, {}, "white", 2);
+    expect(out[0].id).toBe(1);
+  });
 });
 
 describe("nextForStyle", () => {

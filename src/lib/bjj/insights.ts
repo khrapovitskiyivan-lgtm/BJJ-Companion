@@ -120,14 +120,14 @@ export function computeInsights(input: InsightsInput): Insight[] {
   }
 
   // starter-set: белый пояс, пока базовый набор не пройден целиком -> «с чего начать».
-  // Вес выше return-after-pause/cold-start: для нового белого это герой дня.
-  // Когда набор пройден (done === total) — инсайт гаснет (хендофф на дневник).
+  // При пустом дневнике это герой дня (240); как только появились записи, уступает
+  // персональным инсайтам из дневника (вес 50), но остаётся в списке «Что ещё сегодня».
   if (belt === "white") {
     const sp = starterProgress(progress);
     if (sp.total > 0 && sp.done < sp.total) {
       out.push({
         kind: "starter-set",
-        weight: 240,
+        weight: entries.length === 0 ? 240 : 50,
         techniqueIds: [],
         reason: "С чего начать: собери базу белого пояса",
         route: "/starter",

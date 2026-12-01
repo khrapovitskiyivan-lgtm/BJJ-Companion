@@ -85,6 +85,10 @@ function positionBase(scores, text, tags) {
   if (has(/распят|crucifix|контроль спины|со спины|на спину|back control/) || tags.has("back_control") || tags.has("back_take")) {
     scores.back_hunter += 3; return;
   }
+  // Верхние/проходящие позиции («Проходишь гард», «Closed Guard Top») проверяем ДО гардов снизу
+  if (has(/проходишь|\btop\b|против/) || tags.has("guard_pass_setup")) {
+    scores.top_control += 3; return;
+  }
   if (has(/закрыт.{0,4}гард|closed guard/) || tags.has("closed_guard")) { scores.closed_guard += 3; return; }
   if (has(/гард|guard|бабочк|butterfly|спайдер|spider|де ла рива|de la riva|икс-гард|x-guard|инвертир|снизу|полугвард|half.?guard|лассо|lasso/)
       || [...tags].some((t) => GUARD_TAGS.has(t))) {

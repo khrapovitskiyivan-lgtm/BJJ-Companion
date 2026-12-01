@@ -12,7 +12,7 @@ const items = [
     to: "/map",
     label: "Техники",
     icon: Layers,
-    match: ["/map", "/library", "/technique", "/situations"],
+    match: ["/map", "/library", "/technique", "/situations", "/starter", "/glossary"],
   },
   { to: "/workout", label: "Отработка", icon: Dumbbell, match: ["/workout"] },
 ] as const;

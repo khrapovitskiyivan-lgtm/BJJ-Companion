@@ -53,6 +53,15 @@ describe("computeInsights / primaryAction", () => {
     expect(pa?.route).toBe("/starter");
   });
 
+  it("белый пояс со свежим дневником -> персональный инсайт выше starter-set", () => {
+    const entries: DiaryEntry[] = [
+      { id: "1", date: "2026-07-27", techniqueIds: [354], caughtBy: [] },
+    ];
+    const ins = computeInsights({ ...base, belt: "white", entries, progress: {}, reviewed: {}, frequency: 3 });
+    expect(primaryAction(ins)?.kind).toBe("review-shown");
+    expect(ins.find((i) => i.kind === "starter-set")?.weight).toBe(50);
+  });
+
   it("не-белый пояс -> нет starter-set", () => {
     const ins = computeInsights({ ...base, belt: "blue", entries: [], progress: {}, reviewed: {}, frequency: 3 });
     expect(ins.some((i) => i.kind === "starter-set")).toBe(false);

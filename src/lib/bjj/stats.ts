@@ -13,7 +13,7 @@ export type StatKey = "control" | "pressure" | "structure" | "leverage" | "flexi
 export const STAT_ORDER: StatKey[] = ["control", "pressure", "structure", "leverage", "flexibility", "speed"];
 
 export const STAT_META: Record<StatKey, { ru: string; tags: string[] }> = {
-  control: { ru: "Контроль", tags: ["angle_control", "control"] },
+  control: { ru: "Контроль", tags: ["angle_control", "control", "blood_choke"] },
   pressure: { ru: "Давление", tags: ["pressure", "weight_distribution"] },
   structure: { ru: "Структура", tags: ["frames", "base_break"] },
   leverage: { ru: "Рычаг", tags: ["limb_isolation", "joint_lock", "leverage"] },
@@ -57,7 +57,7 @@ export function computeStatsFor(
       let w = 0;
       if (status === "done") { w += 2; done++; }
       else if (status === "in_progress") w += 1;
-      w += (practiceCount[t.id] ?? 0) * 1.5;
+      w += Math.min(3, (practiceCount[t.id] ?? 0) * 1.5);
       raw += w;
     }
     const max = total * 2;
