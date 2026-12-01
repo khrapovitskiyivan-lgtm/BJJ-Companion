@@ -73,8 +73,8 @@ function build(phrase: string, stems?: string[]): { pattern: string; probe: stri
   const pattern = tokens
     .map((t) => {
       const st = autoStem(t);
-      // Короткие слова длиной 1-2 символа (например «ги», «X») и числа («411») не наращиваем суффиксом
-      const suf = st.length <= 2 || /^\d+$/.test(st) ? "" : SUFFIX;
+      // Короткие слова длиной 1-2 символа (например «ги», «X») и числовые обозначения («4/11», «50/50») не наращиваем суффиксом
+      const suf = st.length <= 2 || /^[\d/]+$/.test(st) ? "" : SUFFIX;
       return esc(st) + suf;
     })
     .join("\\s+");

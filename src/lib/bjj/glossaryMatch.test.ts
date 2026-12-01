@@ -82,14 +82,14 @@ describe("findMatches: техника vs концепт", () => {
 });
 
 describe("defaultTargets: единый глоссарий на реальной базе", () => {
-  it("подсвечивает новые каноничные термины и их склонения (рамку, хуками, 411, халф гарда)", () => {
+  it("подсвечивает новые каноничные термины и их склонения (рамку, хуками, 4/11, халф гарда)", () => {
     const real = defaultTargets();
-    const m = findMatches("Поставь рамку, зацепи хуками, выйди из халф гарда в 411", real);
+    const m = findMatches("Поставь рамку, зацепи хуками, выйди из халф гарда в 4/11", real);
     const matchedTexts = m.map((x) => x.text.toLowerCase());
     expect(matchedTexts).toContain("рамку");
     expect(matchedTexts).toContain("хуками");
     expect(matchedTexts).toContain("халф гарда");
-    expect(matchedTexts).toContain("411");
+    expect(matchedTexts).toContain("4/11");
   });
 
   it("короткий термин «ги» не срабатывает внутри слова «гибкость»", () => {
