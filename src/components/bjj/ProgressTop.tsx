@@ -240,10 +240,11 @@ export function ProgressTop({
           </>
         ) : today.week ? (
           <>
-            <p className="mt-1.5 text-sm font-semibold">
-              {today.week.done} из {today.week.quota}
+            <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums leading-none">
+              {today.week.done}
+              <span className="text-base font-medium text-muted-foreground"> из {today.week.quota}</span>
             </p>
-            <p className="text-xs text-muted-foreground">на этой неделе</p>
+            <p className="mt-1 text-xs text-muted-foreground">на этой неделе</p>
             <div className="mt-2 flex gap-1" aria-hidden="true">
               {segments.map((bg, i) => (
                 <span key={i} className="h-1.5 flex-1 rounded-full" style={{ background: bg }} />

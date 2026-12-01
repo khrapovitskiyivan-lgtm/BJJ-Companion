@@ -135,6 +135,8 @@ export function Sheet({
       />
 
       <div className="relative z-10 flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-2xl sm:rounded-3xl">
+        {/* Индикатор свайпа мобильной шторки */}
+        <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" aria-hidden="true" />
         <div className="flex items-center gap-4 border-b border-border p-4">
           <div className="min-w-0 flex-1">
             {kicker && (
@@ -150,7 +152,7 @@ export function Sheet({
             size="sm"
             variant="outline"
             onClick={onClose}
-            className="h-8 w-8 rounded-full"
+            className="h-9 w-9 rounded-full"
           >
             <X className="h-4 w-4" />
           </IconButton>

@@ -7,7 +7,7 @@ import { useProgress, useProfile, useReviewed, useFavorites, useDiary } from "@/
 import { track } from "@/lib/bjj/telemetry";
 import { effectiveStyleSet } from "@/lib/bjj/workoutCluster";
 import { knownCount, nextStep, cardReason } from "@/lib/bjj/coachCard";
-import { haptic } from "@/lib/telegram";
+import { haptic, isTelegram } from "@/lib/telegram";
 import { legalStatus, legalLabel, type LegalValue } from "@/lib/bjj/legal";
 import type { Belt, ProgressStatus, Technique } from "@/lib/bjj/types";
 import {
@@ -203,17 +203,26 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
 
   return (
     <GlossaryProvider className="space-y-5">
-      <Breadcrumbs tech={tech} />
+      <div className="hidden sm:block">
+        <Breadcrumbs tech={tech} />
+      </div>
 
       <div className="flex items-center justify-between">
-        {/* «Назад» заметнее share: заливка primary + крупнее (поступали жалобы на невидимость) */}
-        <button
-          onClick={() => router.history.back()}
-          className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition hover:bg-primary/15"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Назад
-        </button>
+        {/* Внутри Telegram уже есть нативная BackButton; в вебе оставляем кнопку «Назад» */}
+        {!isTelegram() ? (
+          <button
+            onClick={() => {
+              if (window.history.length > 1) router.history.back();
+              else void router.navigate({ to: "/progress" });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition hover:bg-primary/15"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Назад
+          </button>
+        ) : (
+          <span />
+        )}
         <div className="flex items-center gap-2">
           <button
             onClick={() => {
@@ -264,16 +273,14 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
             <Icon className="h-5 w-5" strokeWidth={2.4} />
           </button>
         </div>
-        <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
-          <Badge>{GROUP_LABEL[tech.group]}</Badge>
-          <Badge>{BELT_LABEL[tech.belt]}</Badge>
-          {tech.gi && <Badge>Gi</Badge>}
-          {tech.noGi && <Badge>No-Gi</Badge>}
-          <Badge>Сложность {tech.difficulty}/5</Badge>
-          {tech.successRate && tech.successRate !== "N/A" && (
-            <Badge>Успех ~{tech.successRate}</Badge>
-          )}
-          {tech.energyCost && <Badge>Энергия: {tech.energyCost}</Badge>}
+        {/* Спокойная мета-строка вместо «стены» из 10+ бейджей */}
+        <p className="mt-2.5 text-xs text-muted-foreground">
+          {GROUP_LABEL[tech.group]} · {BELT_LABEL[tech.belt]} пояс ·{" "}
+          {tech.gi && tech.noGi ? "Ги / Но-ги" : tech.gi ? "Только ги" : "Только но-ги"} ·{" "}
+          Сложность {tech.difficulty}/5
+          {tech.successRate && tech.successRate !== "N/A" ? ` · ~${tech.successRate}` : ""}
+        </p>
+        <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px]">
           <LegalBadge value={tech.legal_ibjjf_gi} base="IBJJF Gi" belt={profile.belt} />
           <LegalBadge value={tech.legal_ibjjf_nogi} base="IBJJF No-Gi" belt={profile.belt} />
           <LegalBadge value={tech.legal_adcc} base="ADCC" belt={profile.belt} />
@@ -384,10 +391,11 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
         </>
       )}
 
+      {/* 3 понятных списка связей вместо 6 пересекающихся */}
       <RelatedList
-        title="Что изучить сначала"
+        title="Сначала изучи"
         items={resolve(tech.prerequisites)}
-        empty="Нет требований — можно изучать сразу."
+        empty="Нет требований - можно изучать сразу."
         defaultOpen
         badge={
           personalReady && prereqKnown.total > 0
@@ -396,18 +404,25 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
         }
       />
       <RelatedList
-        title="Заходы из"
-        items={resolve(tech.setup_from)}
+        title="Откуда зайти"
+        items={resolve([...new Set([...tech.setup_from, ...tech.common_setups])])}
         badge={
           personalReady && setupKnown.total > 0
             ? `${setupKnown.done}/${setupKnown.total}`
             : undefined
         }
       />
-      <RelatedList title="Типичные сетапы" items={resolve(tech.common_setups)} />
-      <RelatedList title="Продолжения" items={resolve(tech.chain_to)} highlightId={step?.id} />
-      <RelatedList title="Также отсюда" items={alsoFrom} />
-      <RelatedList title="Открывает для изучения" items={unlocks} />
+      <RelatedList
+        title="Куда продолжить"
+        items={[
+          ...resolve(tech.chain_to),
+          ...alsoFrom.filter((t) => !tech.chain_to.includes(t.id)),
+          ...unlocks.filter(
+            (t) => !tech.chain_to.includes(t.id) && !alsoFrom.some((a) => a.id === t.id),
+          ),
+        ]}
+        highlightId={step?.id}
+      />
     </GlossaryProvider>
   );
 }

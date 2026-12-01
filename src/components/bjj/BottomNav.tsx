@@ -36,7 +36,13 @@ export function BottomNav() {
                 className="flex flex-col items-center gap-1 rounded-lg py-2.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 style={{ color: active ? "var(--color-primary)" : "var(--color-muted-foreground)" }}
               >
-                <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />
+                <span
+                  className={`grid place-items-center rounded-full px-4 py-1 transition-colors ${
+                    active ? "bg-primary/12" : ""
+                  }`}
+                >
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />
+                </span>
                 <span>{it.label}</span>
               </Link>
             </li>
