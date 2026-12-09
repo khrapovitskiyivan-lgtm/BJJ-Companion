@@ -1,12 +1,12 @@
 import { useEffect, useMemo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { TechniqueRow } from "@/components/bjj/TechniqueCard";
-import { Button } from "@/components/bjj/ui";
+import { BackButton, Button } from "@/components/bjj/ui";
 import { buildSections, currentDrillIndex, type RunPhase } from "@/lib/bjj/runner";
 import { useRunner } from "@/lib/bjj/useRunner";
 import { unlockAudio } from "@/lib/bjj/sound";
 import type { Workout } from "@/lib/bjj/types";
-import { ArrowLeft, Play, Pause, RotateCcw, Flame, Sparkles, Snowflake, CheckCircle2, NotebookPen } from "lucide-react";
+import { Play, Pause, RotateCcw, Flame, Sparkles, Snowflake, CheckCircle2, NotebookPen } from "lucide-react";
 
 // Раннер сгенерированной отработки: таймер идёт по разделам
 // (разминка -> основа -> заминка), за 5 сек до конца раздела короткие гудки,
@@ -45,10 +45,7 @@ export function WorkoutRunner({ workout, onExit }: { workout: Workout; onExit: (
 
   return (
     <div className="space-y-4">
-      <button onClick={onExit} className="-mx-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" />
-        К плану отработки
-      </button>
+      <BackButton label="К плану отработки" onClick={onExit} />
 
       <div className="rounded-2xl border border-border bg-card p-5 text-center">
         <p className="text-[11px] uppercase tracking-widest text-muted-foreground">

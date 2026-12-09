@@ -247,7 +247,6 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
 
       <div className="flex items-center justify-between">
         <BackButton
-          className="mx-0 min-h-9 rounded-xl border border-primary/30 bg-primary-soft px-3 text-[13px] font-semibold text-primary hover:bg-primary-soft hover:text-primary hover:opacity-90"
           onClick={() => {
             if (window.history.length > 1) router.history.back();
             else void router.navigate({ to: "/map" });

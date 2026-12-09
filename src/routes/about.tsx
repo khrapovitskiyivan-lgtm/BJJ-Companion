@@ -1,6 +1,6 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/bjj/AppShell";
-import { PageHeader } from "@/components/bjj/ui";
+import { BackButton, PageHeader } from "@/components/bjj/ui";
 import { TECHNIQUES } from "@/lib/bjj/data";
 import {
   Map,
@@ -20,10 +20,17 @@ export const Route = createFileRoute("/about")({
 });
 
 function AboutPage() {
+  const router = useRouter();
   const total = TECHNIQUES.length;
   return (
     <AppShell>
       <div className="space-y-4">
+        <BackButton
+          onClick={() => {
+            if (window.history.length > 1) router.history.back();
+            else void router.navigate({ to: "/progress" });
+          }}
+        />
         <PageHeader kicker="BJJ Companion" title="Как пользоваться" className="px-1" />
 
         <Card

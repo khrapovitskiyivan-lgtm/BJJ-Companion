@@ -2,14 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { TechniqueCard } from "@/components/bjj/TechniqueCard";
 import { useProgress } from "@/lib/bjj/store";
-import { Button, Chip } from "@/components/bjj/ui";
+import { BackButton, Button, Chip } from "@/components/bjj/ui";
 import { unlockAudio } from "@/lib/bjj/sound";
 import { track } from "@/lib/bjj/telemetry";
 import { useRunner } from "@/lib/bjj/useRunner";
 import type { RunSection } from "@/lib/bjj/runner";
 import { TECH_BY_ID } from "@/lib/bjj/data";
 import type { Technique } from "@/lib/bjj/types";
-import { Play, Pause, ArrowLeft, ArrowRight, RotateCcw } from "lucide-react";
+import { Play, Pause, ArrowRight, RotateCcw } from "lucide-react";
 
 // Сценарии позиционных спаррингов с таймером.
 type ScenarioCategory = "guard" | "passing" | "control" | "defense" | "standup_legs";
@@ -257,10 +257,7 @@ function ScenarioRunner({ scenario, onExit }: { scenario: Scenario; onExit: () =
 
   return (
     <div className="space-y-4">
-      <button onClick={onExit} className="-mx-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-3.5 w-3.5" />
-        К сценариям
-      </button>
+      <BackButton label="К сценариям" onClick={onExit} />
       <div className="rounded-2xl border border-border bg-card p-5 text-center">
         <p className="text-[11px] uppercase tracking-widest text-muted-foreground">{scenario.title}</p>
         <p className={`mt-2 font-mono text-5xl font-bold tabular-nums ${left === 0 ? "text-destructive" : ""}`}>

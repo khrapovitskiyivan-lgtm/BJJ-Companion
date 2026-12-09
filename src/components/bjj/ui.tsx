@@ -414,7 +414,7 @@ export function SearchInput({
   );
 }
 
-// Единая кнопка возврата с тап-таргетом >= 44px
+// Единая заметная кнопка возврата для всех вложенных экранов
 export function BackButton({
   label = "Назад",
   onClick,
@@ -429,7 +429,7 @@ export function BackButton({
       type="button"
       onClick={onClick}
       className={cn(
-        "-mx-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary-soft px-3 text-[13px] font-semibold text-primary transition hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >

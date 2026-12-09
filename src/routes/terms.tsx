@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { ArrowLeft } from "lucide-react";
+import { BackButton } from "@/components/bjj/ui";
 import { TermsContent } from "@/components/bjj/legal";
 
 export const Route = createFileRoute("/terms")({
@@ -17,14 +17,9 @@ function TermsPage() {
         style={{ paddingTop: "calc(env(safe-area-inset-top) + var(--tg-content-safe-area-inset-top, 0px))" }}
       >
         <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
-          <button
-            type="button"
+          <BackButton
             onClick={() => (window.history.length > 1 ? router.history.back() : router.navigate({ to: "/progress" }))}
-            aria-label="Назад"
-            className="rounded-full p-2 text-muted-foreground transition hover:bg-muted"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
+          />
           <h1 className="text-base font-bold tracking-tight">Условия использования</h1>
         </div>
       </header>
