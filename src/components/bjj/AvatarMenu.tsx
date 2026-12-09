@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/lib/supabase";
+import { getTelegramUser, isTelegram } from "@/lib/telegram";
 import { AuthModal } from "@/components/AuthModal";
-import { CONSENT_VERSION, useDiary, useFavorites, useNotes, useProfile, useProgress, type ProgressMap } from "@/lib/bjj/store";
+import {
+  CONSENT_VERSION,
+  syncTelegramCloudNow,
+  useDiary,
+  useFavorites,
+  useNotes,
+  useProfile,
+  useProgress,
+  type ProgressMap,
+} from "@/lib/bjj/store";
 import { Button, Section, Sheet } from "@/components/bjj/ui";
-import { Cloud, CloudOff, LogIn, LogOut, Info, ChevronRight, Download, Upload, Trash2, AlertTriangle, ShieldCheck, FileText, Heart } from "lucide-react";
+import { Cloud, CloudOff, LogIn, LogOut, Info, ChevronRight, Download, Upload, Trash2, AlertTriangle, ShieldCheck, FileText, Heart, RefreshCw } from "lucide-react";
 import { SupportSheet } from "@/components/bjj/Support";
 
 // Настройки и информация: шторка по тапу на значок в шапке.
@@ -19,6 +29,17 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
   const [user, setUser] = useState<{ email?: string } | null>(null);
   const [showAuth, setShowAuth] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
+  const [tgSyncStatus, setTgSyncStatus] = useState<"idle" | "syncing" | "ok" | "err">("idle");
+  const inTg = isTelegram();
+  const tgUser = inTg ? getTelegramUser() : null;
+  const tgSyncActive = inTg && profile.consentChoice === "accepted";
+
+  const handleTgSyncNow = useCallback(async () => {
+    setTgSyncStatus("syncing");
+    const ok = await syncTelegramCloudNow();
+    setTgSyncStatus(ok ? "ok" : "err");
+    setTimeout(() => setTgSyncStatus("idle"), 2500);
+  }, []);
 
   // Управление данными (полный бэкап: прогресс, дневник, заметки, избранное, профиль)
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -139,7 +160,11 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
       <Sheet
         title="Настройки"
         subtitle={
-          user ? (
+          tgSyncActive ? (
+            <span className="inline-flex items-center gap-1 text-status-done">
+              <Cloud className="h-3 w-3" /> синхронизируется через Telegram
+            </span>
+          ) : user ? (
             <span className="inline-flex items-center gap-1 text-status-done">
               <Cloud className="h-3 w-3" /> синхронизируется
             </span>
@@ -151,8 +176,43 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
         }
         onClose={onClose}
       >
-        <Section title="Аккаунт">
-          {user ? (
+        <Section title={inTg ? "Синхронизация" : "Аккаунт"}>
+          {inTg ? (
+            <div className="rounded-2xl border border-border bg-card p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">
+                    {tgUser?.username
+                      ? `@${tgUser.username}`
+                      : [tgUser?.first_name, tgUser?.last_name].filter(Boolean).join(" ") || "Telegram-аккаунт"}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {tgSyncActive
+                      ? "Прогресс, дневник, заметки и профиль сохраняются в облако по твоему Telegram ID."
+                      : "Включена локальная работа: включи отправку данных ниже, чтобы синхронизировать прогресс."}
+                  </p>
+                </div>
+              </div>
+              {tgSyncActive && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleTgSyncNow}
+                  disabled={tgSyncStatus === "syncing"}
+                  className="mt-2.5"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${tgSyncStatus === "syncing" ? "animate-spin" : ""}`} />
+                  {tgSyncStatus === "syncing"
+                    ? "Синхронизация…"
+                    : tgSyncStatus === "ok"
+                      ? "Синхронизировано"
+                      : tgSyncStatus === "err"
+                        ? "Не удалось, повторить"
+                        : "Синхронизировать сейчас"}
+                </Button>
+              )}
+            </div>
+          ) : user ? (
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
               <p className="min-w-0 truncate text-sm font-medium">{user.email}</p>
               <Button variant="secondary" size="sm" onClick={logout} className="shrink-0 text-muted-foreground">
@@ -165,7 +225,7 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
               onClick={() => setShowAuth(true)}
               className="flex w-full items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 text-left transition hover:bg-muted"
             >
-              <span className="text-sm font-medium">Войти — синхронизировать прогресс</span>
+              <span className="text-sm font-medium">Войти: синхронизировать прогресс</span>
               <LogIn className="h-4 w-4 shrink-0 text-primary" />
             </button>
           )}

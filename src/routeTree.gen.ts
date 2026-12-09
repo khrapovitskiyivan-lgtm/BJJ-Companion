@@ -24,6 +24,7 @@ import { Route as WorkoutRouteImport } from './routes/workout'
 import { Route as ApiPartnersRouteImport } from './routes/api.partners'
 import { Route as ApiTgCronRouteImport } from './routes/api.tg-cron'
 import { Route as ApiTgReportRouteImport } from './routes/api.tg-report'
+import { Route as ApiTgSyncRouteImport } from './routes/api.tg-sync'
 import { Route as ApiTgWebhookRouteImport } from './routes/api.tg-webhook'
 import { Route as TechniqueIdRouteImport } from './routes/technique.$id'
 
@@ -102,6 +103,11 @@ const ApiTgReportRoute = ApiTgReportRouteImport.update({
   path: '/api/tg-report',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTgSyncRoute = ApiTgSyncRouteImport.update({
+  id: '/api/tg-sync',
+  path: '/api/tg-sync',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTgWebhookRoute = ApiTgWebhookRouteImport.update({
   id: '/api/tg-webhook',
   path: '/api/tg-webhook',
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/api/partners': typeof ApiPartnersRoute
   '/api/tg-cron': typeof ApiTgCronRoute
   '/api/tg-report': typeof ApiTgReportRoute
+  '/api/tg-sync': typeof ApiTgSyncRoute
   '/api/tg-webhook': typeof ApiTgWebhookRoute
   '/technique/$id': typeof TechniqueIdRoute
 }
@@ -148,6 +155,7 @@ export interface FileRoutesByTo {
   '/api/partners': typeof ApiPartnersRoute
   '/api/tg-cron': typeof ApiTgCronRoute
   '/api/tg-report': typeof ApiTgReportRoute
+  '/api/tg-sync': typeof ApiTgSyncRoute
   '/api/tg-webhook': typeof ApiTgWebhookRoute
   '/technique/$id': typeof TechniqueIdRoute
 }
@@ -168,6 +176,7 @@ export interface FileRoutesById {
   '/api/partners': typeof ApiPartnersRoute
   '/api/tg-cron': typeof ApiTgCronRoute
   '/api/tg-report': typeof ApiTgReportRoute
+  '/api/tg-sync': typeof ApiTgSyncRoute
   '/api/tg-webhook': typeof ApiTgWebhookRoute
   '/technique/$id': typeof TechniqueIdRoute
 }
@@ -189,6 +198,7 @@ export interface FileRouteTypes {
     | '/api/partners'
     | '/api/tg-cron'
     | '/api/tg-report'
+    | '/api/tg-sync'
     | '/api/tg-webhook'
     | '/technique/$id'
   fileRoutesByTo: FileRoutesByTo
@@ -208,6 +218,7 @@ export interface FileRouteTypes {
     | '/api/partners'
     | '/api/tg-cron'
     | '/api/tg-report'
+    | '/api/tg-sync'
     | '/api/tg-webhook'
     | '/technique/$id'
   id:
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/api/partners'
     | '/api/tg-cron'
     | '/api/tg-report'
+    | '/api/tg-sync'
     | '/api/tg-webhook'
     | '/technique/$id'
   fileRoutesById: FileRoutesById
@@ -247,6 +259,7 @@ export interface RootRouteChildren {
   ApiPartnersRoute: typeof ApiPartnersRoute
   ApiTgCronRoute: typeof ApiTgCronRoute
   ApiTgReportRoute: typeof ApiTgReportRoute
+  ApiTgSyncRoute: typeof ApiTgSyncRoute
   ApiTgWebhookRoute: typeof ApiTgWebhookRoute
   TechniqueIdRoute: typeof TechniqueIdRoute
 }
@@ -358,6 +371,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTgReportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/tg-sync': {
+      id: '/api/tg-sync'
+      path: '/api/tg-sync'
+      fullPath: '/api/tg-sync'
+      preLoaderRoute: typeof ApiTgSyncRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tg-webhook': {
       id: '/api/tg-webhook'
       path: '/api/tg-webhook'
@@ -391,6 +411,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPartnersRoute: ApiPartnersRoute,
   ApiTgCronRoute: ApiTgCronRoute,
   ApiTgReportRoute: ApiTgReportRoute,
+  ApiTgSyncRoute: ApiTgSyncRoute,
   ApiTgWebhookRoute: ApiTgWebhookRoute,
   TechniqueIdRoute: TechniqueIdRoute,
 }

@@ -2,7 +2,19 @@
 import { useEffect, useState, useCallback } from "react";
 import type { DiaryEntry, ProgressStatus, StyleProfile } from "./types";
 import { supabase } from "@/lib/supabase";
+import { getTelegram, isTelegram } from "@/lib/telegram";
 import { CONSENT_VERSION, hasConsent } from "./consent";
+import {
+  extractSyncableProfile,
+  mergeDiary,
+  mergeFavorites,
+  mergeNotes,
+  mergeProfile,
+  mergeProgress,
+  pullTgState,
+  pushTgState,
+  type TgSyncPatch,
+} from "./tgSync";
 
 // Ре-экспорт для потребителей, уже импортирующих из store (AppShell)
 export { CONSENT_VERSION, hasConsent };
@@ -91,15 +103,22 @@ export function useProfile() {
     setProfile(initial);
     setHydrated(true);
     profileListeners.add(setProfile);
+    ensureTgSyncStarted();
     return () => {
       profileListeners.delete(setProfile);
     };
   }, []);
 
   const update = useCallback((patch: Partial<StyleProfile>) => {
-    const next = { ...(profileSnapshot ?? DEFAULT_PROFILE), ...patch };
+    const prev = profileSnapshot ?? DEFAULT_PROFILE;
+    const next = { ...prev, ...patch };
     writeJSON(PROFILE_KEY, next);
     publishProfile(next);
+    if (patch.consentChoice === "accepted" && prev.consentChoice !== "accepted") {
+      void syncTelegramCloudNow();
+    } else if (hasConsent()) {
+      scheduleTgPush({ profile: extractSyncableProfile(next) });
+    }
   }, []);
 
   return { profile, update, hydrated };
@@ -152,6 +171,7 @@ export function useProgress() {
     const next = { ...(progressSnapshot ?? {}), [techniqueId]: status };
     writeJSON(PROGRESS_KEY, next);
     void trySyncToCloud(next);
+    scheduleTgPush({ progress: next });
     publishProgress(next);
   }, []);
 
@@ -170,6 +190,7 @@ export function useProgress() {
   const setProgress = useCallback((map: ProgressMap) => {
     writeJSON(PROGRESS_KEY, map);
     void trySyncToCloud(map);
+    scheduleTgPush({ progress: map });
     publishProgress(map);
   }, []);
 
@@ -177,6 +198,7 @@ export function useProgress() {
   const clearProgress = useCallback(() => {
     writeJSON(PROGRESS_KEY, {});
     void trySyncToCloud({});
+    scheduleTgPush({ progress: {} });
     publishProgress({});
   }, []);
 
@@ -189,10 +211,11 @@ export function useProgress() {
 let diarySnapshot: DiaryEntry[] | null = null;
 const diaryListeners = new Set<(entries: DiaryEntry[]) => void>();
 
-function publishDiary(next: DiaryEntry[]) {
+function publishDiary(next: DiaryEntry[], sync = true) {
   const sorted = [...next].sort((a, b) => b.date.localeCompare(a.date));
   diarySnapshot = sorted;
   writeJSON(DIARY_KEY, sorted);
+  if (sync) scheduleTgPush({ diary: sorted });
   for (const fn of diaryListeners) fn(sorted);
 }
 
@@ -294,6 +317,7 @@ export function useNotes() {
     else delete next[techniqueId];
     writeJSON(NOTES_KEY, next);
     void trySyncNotesToCloud(next);
+    scheduleTgPush({ notes: next });
     publishNotes(next);
   }, []);
 
@@ -382,10 +406,124 @@ export function useFavorites() {
     else next[techniqueId] = true;
     writeJSON(FAVORITES_KEY, next);
     void trySyncFavoritesToCloud(next);
+    scheduleTgPush({ favorites: next });
     publishFavorites(next);
   }, []);
 
   return { favorites, toggleFavorite, hydrated };
+}
+
+// === TELEGRAM CLOUD SYNC (по проверенному initData / tg_user_id) ===
+let tgSyncBooted = false;
+let tgPushTimer: number | null = null;
+let tgPendingPatch: TgSyncPatch = {};
+
+function getTgInitData(): string | null {
+  if (typeof window === "undefined" || !isTelegram() || !hasConsent()) return null;
+  const raw = getTelegram()?.initData;
+  return raw && raw.length > 0 ? raw : null;
+}
+
+function scheduleTgPush(patch: TgSyncPatch): void {
+  const initData = getTgInitData();
+  if (!initData) return;
+  tgPendingPatch = { ...tgPendingPatch, ...patch };
+  if (tgPushTimer != null) window.clearTimeout(tgPushTimer);
+  tgPushTimer = window.setTimeout(() => {
+    const toSend = tgPendingPatch;
+    tgPendingPatch = {};
+    tgPushTimer = null;
+    const freshInit = getTgInitData();
+    if (freshInit && Object.keys(toSend).length > 0) {
+      void pushTgState(freshInit, toSend);
+    }
+  }, 800);
+}
+
+// Одноразовая авто-синхронизация при открытии Mini App (ждём появления initData до ~2с)
+function ensureTgSyncStarted(): void {
+  if (typeof window === "undefined" || tgSyncBooted) return;
+  tgSyncBooted = true;
+  let tries = 0;
+  const attempt = () => {
+    if (getTgInitData()) {
+      void syncTelegramCloudNow();
+      return;
+    }
+    if (tries++ < 12) window.setTimeout(attempt, 200);
+  };
+  attempt();
+}
+
+// Полный цикл pull -> merge -> (при необходимости) push для Telegram Mini App.
+// Возвращает true, если сервер ответил успешно.
+export async function syncTelegramCloudNow(): Promise<boolean> {
+  const initData = getTgInitData();
+  if (!initData) return false;
+
+  const localProfile = profileSnapshot ?? {
+    ...DEFAULT_PROFILE,
+    ...readJSON<Partial<StyleProfile>>(PROFILE_KEY, {}),
+  };
+  const localProgress = progressSnapshot ?? readJSON<ProgressMap>(PROGRESS_KEY, {});
+  const localDiary = diarySnapshot ?? readJSON<DiaryEntry[]>(DIARY_KEY, []);
+  const localNotes = notesSnapshot ?? readJSON<NotesMap>(NOTES_KEY, {});
+  const localFavorites = favoritesSnapshot ?? readJSON<FavoritesMap>(FAVORITES_KEY, {});
+
+  const remote = await pullTgState(initData);
+  if (remote) {
+    const mergedProgress = mergeProgress(remote.progress, localProgress);
+    const mergedDiary = mergeDiary(remote.diary, localDiary);
+    const mergedNotes = mergeNotes(remote.notes, localNotes);
+    const mergedFavorites = mergeFavorites(remote.favorites, localFavorites);
+    const mergedProfile = mergeProfile(remote.profile, localProfile);
+
+    writeJSON(PROGRESS_KEY, mergedProgress);
+    publishProgress(mergedProgress);
+    publishDiary(mergedDiary, false);
+    writeJSON(NOTES_KEY, mergedNotes);
+    publishNotes(mergedNotes);
+    writeJSON(FAVORITES_KEY, mergedFavorites);
+    publishFavorites(mergedFavorites);
+    writeJSON(PROFILE_KEY, mergedProfile);
+    publishProfile(mergedProfile);
+
+    // Если локально были данные сверх облака — докидываем объединённое состояние обратно
+    const hasExtraLocal =
+      Object.keys(mergedProgress).length > Object.keys(remote.progress).length ||
+      mergedDiary.length > remote.diary.length ||
+      Object.keys(mergedNotes).length > Object.keys(remote.notes).length ||
+      Object.keys(mergedFavorites).length > Object.keys(remote.favorites).length ||
+      (mergedProfile.onboardingDone && !remote.profile.onboardingDone);
+    if (hasExtraLocal) {
+      return await pushTgState(initData, {
+        progress: mergedProgress,
+        diary: mergedDiary,
+        notes: mergedNotes,
+        favorites: mergedFavorites,
+        profile: extractSyncableProfile(mergedProfile),
+      });
+    }
+    return true;
+  }
+
+  // В облаке ещё пусто: если локально уже есть данные — делаем первичный бэкап
+  const hasAnyLocal =
+    Object.keys(localProgress).length > 0 ||
+    localDiary.length > 0 ||
+    Object.keys(localNotes).length > 0 ||
+    Object.keys(localFavorites).length > 0 ||
+    localProfile.onboardingDone;
+  if (hasAnyLocal) {
+    return await pushTgState(initData, {
+      progress: localProgress,
+      diary: localDiary,
+      notes: localNotes,
+      favorites: localFavorites,
+      profile: extractSyncableProfile(localProfile),
+    });
+  }
+  return true;
 }
 
 // === CLOUD SYNC (best-effort, 3s timeout) ===
