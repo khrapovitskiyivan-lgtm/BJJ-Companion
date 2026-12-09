@@ -73,8 +73,8 @@ function Glossary() {
         placeholder="Найти термин или определение…"
       />
 
-      {/* Категории в одну прокручиваемую строку */}
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      {/* Категории: на мобилке плавный свайп без ползунка, на широком экране — перенос */}
+      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
         <Chip active={category === "all"} onClick={() => setCategory("all")} className="shrink-0">
           Все
         </Chip>

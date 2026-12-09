@@ -104,28 +104,31 @@ export function Onboarding({
             <div className="space-y-6">
               <BeltStep belt={belt} setBelt={setBelt} />
               <div className="space-y-2">
-                <p className="text-center text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                <p className="text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   Формат тренировок
                 </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setGi((v) => !v)}
-                    className={`rounded-2xl border-2 px-4 py-3 text-sm font-semibold transition-all ${
-                      gi ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-foreground"
-                    }`}
-                  >
-                    Ги (в куртке)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setNoGi((v) => !v)}
-                    className={`rounded-2xl border-2 px-4 py-3 text-sm font-semibold transition-all ${
-                      noGi ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-foreground"
-                    }`}
-                  >
-                    Но-ги (без ги)
-                  </button>
+                {/* 3 взаимоисключающих варианта: клик всегда включает выбранный формат, без путаницы */}
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { key: "gi", label: "Ги", active: gi && !noGi, onPick: () => { setGi(true); setNoGi(false); } },
+                      { key: "nogi", label: "Но-ги", active: !gi && noGi, onPick: () => { setGi(false); setNoGi(true); } },
+                      { key: "both", label: "Ги и но-ги", active: gi && noGi, onPick: () => { setGi(true); setNoGi(true); } },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={opt.onPick}
+                      className={`min-h-12 rounded-2xl border-2 px-2 py-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        opt.active
+                          ? "border-primary bg-primary-soft text-primary"
+                          : "border-border bg-card text-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
                 </div>
               </div>
             </div>
@@ -311,15 +314,12 @@ function BeltStep({ belt, setBelt }: { belt: Belt; setBelt: (b: Belt) => void })
             className="flex items-center justify-between rounded-xl border-2 p-3 text-left transition-all"
             style={{
               borderColor: belt === b ? "var(--color-primary)" : "var(--color-border)",
-              background:
-                belt === b
-                  ? "color-mix(in oklch, var(--color-primary) 8%, var(--color-card))"
-                  : "var(--color-card)",
+              background: belt === b ? "var(--color-primary-soft)" : "var(--color-card)",
             }}
           >
             <div className="flex items-center gap-3">
               <span
-                className="inline-block h-6 w-10 rounded-md ring-1 ring-black/10"
+                className="inline-block h-6 w-10 rounded-md ring-1 ring-border dark:ring-white/25"
                 style={{ background: `var(--belt-${b})` }}
               />
               <span className="font-medium">

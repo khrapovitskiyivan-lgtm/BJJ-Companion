@@ -27,18 +27,16 @@ export function ConsentGate({ onAccept, onLocal }: { onAccept: () => void; onLoc
       >
         {view === "intro" ? (
           <>
-            <div className="flex-1 flex flex-col justify-center space-y-6 py-8">
-              <img
-                src="/logo.webp"
-                alt="BJJ Companion"
-                className="mx-auto h-auto w-full max-w-[240px]"
-              />
+            <div className="flex-1 flex flex-col justify-center space-y-4 py-8">
+              <p className="text-center text-xs font-semibold uppercase tracking-widest text-primary">
+                BJJ Companion
+              </p>
               <div>
-                <h1 className="text-center text-xl font-bold tracking-tight">
+                <h1 className="text-center text-2xl font-bold tracking-tight">
                   Дневник BJJ, который ведёт вперёд
                 </h1>
-                <p className="mt-3 text-center text-sm text-muted-foreground">
-                  Отмечай тренировки — увидишь свой стиль и прогресс, получишь план и подсказки, что
+                <p className="mt-3 text-center text-sm leading-relaxed text-muted-foreground">
+                  Отмечай тренировки: увидишь свой стиль и прогресс, получишь план и подсказки, что
                   учить дальше.
                 </p>
               </div>
@@ -57,7 +55,7 @@ export function ConsentGate({ onAccept, onLocal }: { onAccept: () => void; onLoc
                 <h1 className="text-center text-xl font-bold tracking-tight">Прежде чем начать</h1>
                 <p className="mt-2 text-center text-sm text-muted-foreground">
                   Чтобы синхронизировать прогресс, показывать статистику и слать напоминания,
-                  приложению нужно ваше согласие на обработку данных.
+                  приложению нужно твоё согласие на обработку данных.
                 </p>
               </div>
 

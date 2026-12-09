@@ -265,8 +265,8 @@ function Decide() {
         </>
       ) : (
         <>
-          {/* Горизонтальный фильтр по группам атак */}
-          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {/* Горизонтальный фильтр по группам атак без системного ползунка */}
+          <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
             {VS_FILTERS.map((f) => (
               <Chip
                 key={f.key}

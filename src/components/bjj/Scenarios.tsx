@@ -191,7 +191,7 @@ export function Scenarios({
         Позиционный спарринг: выбери сценарий, договорись с партнёром и запусти таймер.
       </p>
 
-      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+      <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
         {CATEGORY_ORDER.map((c) => (
           <Chip key={c.key} active={category === c.key} onClick={() => setCategory(c.key)} className="shrink-0">
             {c.label}
