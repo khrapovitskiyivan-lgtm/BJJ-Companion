@@ -2,14 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/bjj/AppShell";
 import { TechniquesTabs } from "@/components/bjj/TechniquesTabs";
-import { Chip, EmptyState, PageHeader } from "@/components/bjj/ui";
+import { Chip, EmptyState, PageHeader, SearchInput } from "@/components/bjj/ui";
 import {
   GLOSSARY,
   GLOSSARY_CATEGORY_LABEL,
   GLOSSARY_CATEGORY_ORDER,
   type GlossaryCategory,
 } from "@/lib/bjj/glossary";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 
 export const Route = createFileRoute("/glossary")({
   component: GlossaryPage,
@@ -67,26 +67,11 @@ function Glossary() {
       </p>
 
       {/* Поиск */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Найти термин или определение…"
-          className="w-full rounded-xl border border-input bg-card py-2.5 pl-9 pr-9 text-sm outline-none focus:ring-2 focus:ring-ring"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted"
-            aria-label="Очистить"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      <SearchInput
+        value={query}
+        onChange={setQuery}
+        placeholder="Найти термин или определение…"
+      />
 
       {/* Категории в одну прокручиваемую строку */}
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">

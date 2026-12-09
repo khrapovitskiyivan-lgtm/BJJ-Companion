@@ -42,7 +42,7 @@ import { GlossaryProvider, GlossaryText } from "@/components/bjj/GlossaryText";
 import { StyleBadges } from "@/components/bjj/StyleBadges";
 
 import { Clock3, AlertTriangle } from "lucide-react";
-import { Badge } from "@/components/bjj/ui";
+import { BackButton, Badge } from "@/components/bjj/ui";
 
 export const Route = createFileRoute("/technique/$id")({
   component: TechniquePage,
@@ -246,18 +246,14 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
       </div>
 
       <div className="flex items-center justify-between">
-        {/* Внутри Telegram уже есть нативная BackButton; в вебе оставляем кнопку «Назад» */}
+        {/* Внутри Telegram уже есть нативная BackButton; в вебе оставляем единую BackButton */}
         {!isTelegram() ? (
-          <button
+          <BackButton
             onClick={() => {
               if (window.history.length > 1) router.history.back();
               else void router.navigate({ to: "/progress" });
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition hover:bg-primary/15"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Назад
-          </button>
+          />
         ) : (
           <span />
         )}
@@ -334,7 +330,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
           </p>
         )}
         {personalReady && reason && (
-          <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-primary/5 px-2.5 py-1.5 text-xs font-medium text-primary">
+          <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-primary-soft px-3 py-2 text-xs font-medium text-primary">
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             {reason.text}
           </p>
@@ -346,7 +342,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
           to="/technique/$id"
           params={{ id: String(step.id) }}
           onClick={() => track("reco_click", "next_step")}
-          className="flex items-center justify-between gap-2 rounded-xl border border-ring/50 bg-primary/5 px-4 py-2.5 text-sm"
+          className="flex items-center justify-between gap-2 rounded-xl border border-primary/35 bg-primary-soft px-4 py-2.5 text-sm"
         >
           <span className="text-muted-foreground">
             Дальше: <span className="font-medium text-foreground">{step.nameRu}</span>
@@ -382,9 +378,9 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
         <div
           className={`flex gap-3 rounded-2xl border p-4 ${
             riskHigh
-              ? "border-destructive/50 bg-destructive/10 text-destructive"
+              ? "border-destructive/40 bg-destructive-soft text-destructive"
               : riskMed
-                ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                ? "border-warning/40 bg-warning-soft text-warning-ink"
                 : "border-border bg-muted text-muted-foreground"
           }`}
         >

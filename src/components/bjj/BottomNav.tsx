@@ -22,7 +22,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Основная навигация"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/90 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="mx-auto grid max-w-xl grid-cols-4">
         {items.map((it) => {
@@ -38,7 +38,7 @@ export function BottomNav() {
               >
                 <span
                   className={`grid place-items-center rounded-full px-4 py-1 transition-colors ${
-                    active ? "bg-primary/12" : ""
+                    active ? "bg-primary-soft" : ""
                   }`}
                 >
                   <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.8} />

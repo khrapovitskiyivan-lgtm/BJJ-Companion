@@ -26,6 +26,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -34,6 +35,13 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-info: var(--info);
+  --color-info-ink: var(--info-ink);
+  --color-info-soft: var(--info-soft);
+  --color-warning: var(--warning);
+  --color-warning-ink: var(--warning-ink);
+  --color-warning-soft: var(--warning-soft);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -45,7 +53,10 @@
   --color-belt-black: var(--belt-black);
 
   --color-status-done: var(--status-done);
+  --color-status-done-ink: var(--status-done-ink);
   --color-success: var(--status-done);
+  --color-success-ink: var(--status-done-ink);
+  --color-success-soft: var(--success-soft);
   --color-status-progress: var(--status-progress);
   --color-status-idle: var(--status-idle);
   --color-brand-gold: var(--brand-gold);
@@ -59,81 +70,115 @@
 }
 
 :root {
-  --radius: 0.875rem;
+  --radius: 0.75rem;
 
   --background: oklch(0.968 0.006 270);
   --foreground: oklch(0.18 0.02 260);
-  --card: oklch(1 0 0);
+  --card: oklch(1 0 none);
   --card-foreground: oklch(0.18 0.02 260);
-  --popover: oklch(1 0 0);
+  --popover: oklch(1 0 none);
   --popover-foreground: oklch(0.18 0.02 260);
 
   /* Бренд: navy #2b2f6b и золото #c79a4e из логотипа */
   --primary: oklch(0.337 0.103 276.5);
   --primary-foreground: oklch(0.99 0 0);
-  /* Золото: заливка — на цветном/тёмном фоне; ink — текст и иконки на светлом
-     (само золото логотипа на белом даёт контраст 2.6 — для текста мало) */
+  --primary-soft: oklch(0.94 0.025 276.5);
+  /* Золото: заливка на цветном/тёмном фоне; ink для текста и иконок на светлом */
   --brand-gold: oklch(0.713 0.108 78.7);
   --brand-gold-ink: oklch(0.54 0.11 78.7);
   --secondary: oklch(0.95 0.015 275);
   --secondary-foreground: oklch(0.25 0.03 276);
-  --muted: oklch(0.955 0.01 275);
-  --muted-foreground: oklch(0.5 0.02 276);
+  --muted: oklch(0.935 0.012 275);
+  --muted-foreground: oklch(0.48 0.02 276);
   --accent: oklch(0.93 0.04 79);
   --accent-foreground: oklch(0.35 0.06 70);
-  --destructive: oklch(0.62 0.2 25);
+
+  /* Семантические статусы с контрастом WCAG AA (>= 4.5:1) */
+  --destructive: oklch(0.54 0.2 25);
   --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.9 0.012 275);
-  --input: oklch(0.92 0.012 275);
+  --destructive-soft: oklch(0.955 0.028 25);
+  --info: oklch(0.58 0.14 235);
+  --info-ink: oklch(0.48 0.14 235);
+  --info-soft: oklch(0.95 0.028 235);
+  --warning: oklch(0.75 0.15 75);
+  --warning-ink: oklch(0.50 0.14 68);
+  --warning-soft: oklch(0.955 0.038 78);
+  --border: oklch(0.895 0.012 275);
+  --input: oklch(0.91 0.012 275);
   --ring: oklch(0.45 0.11 276.5);
 
-  /* Пастельные пояса (белый слегка затемнён, чтобы не сливался с белой карточкой) */
+  /* Пояса + контрастные цвета текста поверх каждого пояса */
   --belt-white: oklch(0.86 0.008 90);
   --belt-blue: oklch(0.82 0.09 240);
   --belt-purple: oklch(0.78 0.11 305);
-  --belt-brown: oklch(0.62 0.08 55);
-  --belt-black: oklch(0.28 0.02 260);
+  --belt-brown: oklch(0.54 0.09 55);
+  --belt-black: oklch(0.24 0.02 260);
+  --belt-white-ink: oklch(0.18 0.02 260);
+  --belt-blue-ink: oklch(0.18 0.02 260);
+  --belt-purple-ink: oklch(0.18 0.02 260);
+  --belt-brown-ink: oklch(0.99 0 0);
+  --belt-black-ink: oklch(0.99 0 0);
 
-  /* Статусы: серый -> бренд -> зелёный. Тёплый тон отдан золоту (достижения, разминка) */
+  /* Статусы: заливка/точки (--status-done) и читаемый текст/иконки (--status-done-ink) */
   --status-done: oklch(0.72 0.14 155);
+  --status-done-ink: oklch(0.49 0.14 155);
+  --success-soft: oklch(0.95 0.03 155);
   --status-progress: oklch(0.5 0.12 276.5);
   --status-idle: oklch(0.85 0.01 275);
 }
 
 .dark {
-  --background: oklch(0.14 0.018 260);
+  /* 3 различимых слоя на тёмном экране Telegram / OLED */
+  --background: oklch(0.14 0.016 260);
   --foreground: oklch(0.96 0.01 250);
-  --card: oklch(0.21 0.02 260);
+  --card: oklch(0.205 0.018 260);
   --card-foreground: oklch(0.96 0.01 250);
-  --popover: oklch(0.22 0.02 260);
+  --popover: oklch(0.25 0.02 260);
   --popover-foreground: oklch(0.96 0.01 250);
-  /* Тёмная тема: navy подсвечен до читаемого (на тёмном фоне #2b2f6b утонул бы) */
-  --primary: oklch(0.72 0.11 274);
+
+  --primary: oklch(0.74 0.11 274);
   --primary-foreground: oklch(0.15 0.02 270);
-  /* На тёмном фоне светлое золото читается (контраст 8.6) — ink совпадает с заливкой */
+  --primary-soft: oklch(0.27 0.055 274);
   --brand-gold: oklch(0.78 0.11 80);
   --brand-gold-ink: oklch(0.78 0.11 80);
   --secondary: oklch(0.28 0.02 270);
   --secondary-foreground: oklch(0.96 0.01 270);
   --muted: oklch(0.26 0.02 270);
-  --muted-foreground: oklch(0.72 0.02 270);
+  --muted-foreground: oklch(0.73 0.02 270);
   --accent: oklch(0.32 0.05 78);
   --accent-foreground: oklch(0.9 0.06 80);
-  --destructive: oklch(0.6 0.2 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.72 0.11 274);
 
-  --belt-white: oklch(0.85 0.005 90);
-  --belt-blue: oklch(0.7 0.11 240);
-  --belt-purple: oklch(0.65 0.13 305);
+  /* Непрозрачные OKLCH soft-подложки не сливаются с тёмным экраном */
+  --destructive: oklch(0.69 0.19 24);
+  --destructive-foreground: oklch(0.15 0.02 24);
+  --destructive-soft: oklch(0.26 0.065 24);
+  --info: oklch(0.70 0.13 230);
+  --info-ink: oklch(0.76 0.13 230);
+  --info-soft: oklch(0.26 0.05 235);
+  --warning: oklch(0.78 0.14 75);
+  --warning-ink: oklch(0.80 0.13 78);
+  --warning-soft: oklch(0.28 0.055 78);
+  --border: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 20%);
+  --ring: oklch(0.74 0.11 274);
+
+  /* В тёмной теме чёрный пояс поднят до графита 0.46 (~3.1:1 к карточке), чтобы не пропадал */
+  --belt-white: oklch(0.86 0.006 90);
+  --belt-blue: oklch(0.70 0.11 240);
+  --belt-purple: oklch(0.66 0.13 305);
   --belt-brown: oklch(0.55 0.09 55);
-  --belt-black: oklch(0.35 0.02 260);
+  --belt-black: oklch(0.46 0.018 260);
+  --belt-white-ink: oklch(0.18 0.02 260);
+  --belt-blue-ink: oklch(0.16 0.02 260);
+  --belt-purple-ink: oklch(0.16 0.02 260);
+  --belt-brown-ink: oklch(0.99 0 0);
+  --belt-black-ink: oklch(0.99 0 0);
 
-  --status-done: oklch(0.68 0.14 155);
-  --status-progress: oklch(0.7 0.12 274);
-  --status-idle: oklch(0.4 0.01 270);
+  --status-done: oklch(0.72 0.14 155);
+  --status-done-ink: oklch(0.76 0.14 155);
+  --success-soft: oklch(0.26 0.055 155);
+  --status-progress: oklch(0.72 0.12 274);
+  --status-idle: oklch(0.42 0.01 270);
 }
 
 @layer base {

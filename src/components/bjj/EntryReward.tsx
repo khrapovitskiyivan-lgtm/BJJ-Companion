@@ -132,7 +132,7 @@ export function EntryRewardSheet({
                       {xp.leveledUp ? "Новый уровень!" : "Опыт"}
                     </p>
                     {xp.leveledUp && (
-                      <span className="rounded-md px-1.5 py-0.5 text-[10px] font-bold leading-none tracking-tight text-white" style={{ background: "var(--brand-gold-ink)" }}>
+                      <span className="rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-none tracking-tight text-primary-foreground" style={{ background: "var(--brand-gold-ink)" }}>
                         LVL {xp.level}
                       </span>
                     )}

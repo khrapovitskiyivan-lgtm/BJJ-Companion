@@ -54,20 +54,22 @@ function StatRow({
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full flex-1 items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition hover:bg-muted ${active ? "border-primary bg-muted" : "border-border"}`}
+      className={`flex min-h-11 w-full flex-1 items-center gap-1.5 rounded-xl border px-2 py-2 text-left transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "border-primary bg-muted" : "border-border bg-card"}`}
     >
       {icon}
-      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{label}</span>
-      <span className="text-sm font-semibold tabular-nums" style={valueColor ? { color: valueColor } : undefined}>
-        {value}
+      <span className="whitespace-nowrap text-xs text-muted-foreground">{label}</span>
+      <span className="ml-auto flex shrink-0 items-center gap-0.5">
+        <span className="text-xs font-semibold tabular-nums" style={valueColor ? { color: valueColor } : undefined}>
+          {value}
+        </span>
+        {kind === "sheet" ? (
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        ) : (
+          <ChevronDown
+            className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${active ? "rotate-180" : ""}`}
+          />
+        )}
       </span>
-      {kind === "sheet" ? (
-        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-      ) : (
-        <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${active ? "rotate-180" : ""}`}
-        />
-      )}
     </button>
   );
 }
@@ -117,10 +119,11 @@ export function ProgressTop({
             />
           ) : profile.name ? (
             <span
-              className={`grid h-10 w-10 place-items-center rounded-full text-sm font-bold ring-2 ring-border ${
-                profile.belt === "white" ? "text-foreground" : "text-white"
-              }`}
-              style={{ background: `var(--belt-${profile.belt})` }}
+              className="grid h-10 w-10 place-items-center rounded-full text-sm font-bold ring-2 ring-border"
+              style={{
+                background: `var(--belt-${profile.belt})`,
+                color: `var(--belt-${profile.belt}-ink)`,
+              }}
             >
               {initials(profile.name)}
             </span>
@@ -167,12 +170,12 @@ export function ProgressTop({
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
 
-      {/* Две колонки: статы | Сегодня */}
-      <div className="grid grid-cols-2 gap-3">
+      {/* Две колонки: статы (чуть шире для «В процессе» и «Избранное» на 375px) | Сегодня */}
+      <div className="grid grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-2.5">
         {/* Левая: статы в рамках, растянуты по высоте */}
         <div className="flex flex-col gap-1.5">
           <StatRow
-            icon={<TrendingUp className="h-4 w-4 shrink-0" style={{ color: "var(--color-primary)" }} />}
+            icon={<TrendingUp className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--color-primary)" }} />}
             label="Прогресс"
             value={`${stats.pct}%`}
             valueColor="var(--color-primary)"
@@ -180,7 +183,7 @@ export function ProgressTop({
             onClick={onOpenProgress}
           />
           <StatRow
-            icon={<BookOpen className="h-4 w-4 shrink-0" style={{ color: "var(--status-done)" }} />}
+            icon={<BookOpen className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--status-done-ink)" }} />}
             label="Изучено"
             value={`${stats.done}`}
             active={openList === "done"}
@@ -188,7 +191,7 @@ export function ProgressTop({
             onClick={() => onToggleList("done")}
           />
           <StatRow
-            icon={<CircleDot className="h-4 w-4 shrink-0" style={{ color: "var(--status-progress)" }} />}
+            icon={<CircleDot className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--status-progress)" }} />}
             label="В процессе"
             value={`${stats.inProgress}`}
             active={openList === "in_progress"}
@@ -196,7 +199,7 @@ export function ProgressTop({
             onClick={() => onToggleList("in_progress")}
           />
           <StatRow
-            icon={<Crown className="h-4 w-4 shrink-0" style={{ color: "var(--brand-gold-ink)" }} />}
+            icon={<Crown className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--brand-gold-ink)" }} />}
             label="Избранное"
             value={`${favCount}`}
             valueColor="var(--brand-gold-ink)"
@@ -207,14 +210,11 @@ export function ProgressTop({
         </div>
 
         {/* Правая колонка: Сегодня */}
-      <section
-        className="flex flex-col rounded-2xl border bg-card p-3"
-        style={{ borderColor: today && !today.loggedToday && !today.paused ? "var(--color-primary)" : "var(--color-border)" }}
-      >
-        <div className="flex items-baseline justify-between">
-          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Сегодня</p>
+      <section className="flex flex-col rounded-2xl border border-border bg-card p-3">
+        <div className="flex items-baseline justify-between gap-1">
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Сегодня</p>
           {today?.loggedToday && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--status-done)" }}>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--status-done-ink)" }}>
               <CheckCircle2 className="h-3.5 w-3.5" />
               записано
             </span>
@@ -251,7 +251,7 @@ export function ProgressTop({
               ))}
             </div>
             {today.week.done >= today.week.quota ? (
-              <p className="mt-1.5 text-[11px] font-medium" style={{ color: today.week.over > 0 ? "var(--brand-gold-ink)" : "var(--status-done)" }}>
+              <p className="mt-1.5 text-[11px] font-medium" style={{ color: today.week.over > 0 ? "var(--brand-gold-ink)" : "var(--status-done-ink)" }}>
                 {today.week.over > 0 ? `План закрыт, +${today.week.over}` : "План недели закрыт"}
               </p>
             ) : today.week.daysLeft > 0 ? (
@@ -275,8 +275,8 @@ export function ProgressTop({
         )}
 
         {today && !today.loggedToday && !today.paused && (
-          <Link to="/diary" search={{ add: true }} className={buttonClass("primary", "md", "mt-auto w-full")}>
-            <NotebookPen className="h-4 w-4" />
+          <Link to="/diary" search={{ add: true }} className={buttonClass("soft", "sm", "mt-auto w-full min-h-10")}>
+            <NotebookPen className="h-3.5 w-3.5" />
             Записать
           </Link>
         )}

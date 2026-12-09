@@ -301,13 +301,14 @@ function Diary() {
   return (
     <div className="space-y-4">
       <PageHeader
-        kicker="Ежедневник"
-        title="Дневник тренировок"
+        kicker="Тренировки"
+        title="Дневник"
+        className="px-1"
         action={
           !adding && (
-            <Button variant="primary" onClick={startAdd}>
+            <Button variant="primary" size="md" onClick={startAdd}>
               <Plus className="h-4 w-4" />
-              Записать тренировку
+              Записать
             </Button>
           )
         }
@@ -339,7 +340,7 @@ function Diary() {
                   <Link
                     to="/situations"
                     search={{ mode: "vs", t: tech.id }}
-                    className="shrink-0 font-medium text-sky-700 hover:underline dark:text-sky-400"
+                    className="shrink-0 font-medium text-info-ink hover:underline"
                   >
                     Защита и контры →
                   </Link>
@@ -727,49 +728,52 @@ function Diary() {
 
       <ul className="space-y-2">
         {entries.map((e) => (
-          <li key={e.id} className="rounded-2xl border border-border bg-card p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold">{formatDate(e.date)}</span>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                {e.intensity && <span>{INTENSITY.find((i) => i.key === e.intensity)?.label}</span>}
-                {e.rounds ? <span>{e.rounds} р.</span> : null}
-                {e.wellbeing ? (
-                  <span className="text-sm leading-none">{WELLBEING[e.wellbeing - 1]}</span>
-                ) : null}
-                <span>{e.techniqueIds.length > 0 ? `${e.techniqueIds.length} техн.` : "Спарринг"}</span>
+          <li key={e.id} className="rounded-2xl border border-border bg-card p-3.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <span className="block text-sm font-semibold">{formatDate(e.date)}</span>
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums text-muted-foreground">
+                  {e.intensity && <span>{INTENSITY.find((i) => i.key === e.intensity)?.label}</span>}
+                  {e.rounds ? <span>· {e.rounds} р.</span> : null}
+                  {e.wellbeing ? (
+                    <span className="text-sm leading-none">{WELLBEING[e.wellbeing - 1]}</span>
+                  ) : null}
+                  <span>· {e.techniqueIds.length > 0 ? `${e.techniqueIds.length} техн.` : "Спарринг"}</span>
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
                 {confirmDelete === e.id ? (
-                  <span className="flex items-center gap-2">
+                  <span className="flex items-center gap-1.5">
                     <span className="text-destructive">Удалить?</span>
                     <button
                       onClick={() => {
                         deleteEntry(e.id);
                         setConfirmDelete(null);
                       }}
-                      className="min-h-8 rounded-lg border border-destructive/30 px-2.5 py-1 font-medium text-destructive hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="min-h-9 rounded-xl border border-destructive/35 px-2.5 py-1 font-medium text-destructive hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Да
                     </button>
                     <button
                       onClick={() => setConfirmDelete(null)}
-                      className="min-h-8 rounded-lg border border-border px-2.5 py-1 font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="min-h-9 rounded-xl border border-border px-2.5 py-1 font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Нет
                     </button>
                   </span>
                 ) : (
                   <>
-                    {/* Крупные зоны нажатия с зазором: на телефоне легко промахнуться */}
                     <button
                       onClick={() => startEdit(e)}
                       aria-label="Редактировать"
-                      className="grid h-10 w-10 place-items-center rounded-lg transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="grid h-10 w-10 place-items-center rounded-xl transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button
                       onClick={() => setConfirmDelete(e.id)}
                       aria-label="Удалить"
-                      className="ml-2 grid h-10 w-10 place-items-center rounded-lg transition hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="grid h-10 w-10 place-items-center rounded-xl transition hover:bg-muted hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -803,7 +807,7 @@ function Diary() {
                       key={id}
                       to="/situations"
                       search={{ mode: "vs", t: t.id }}
-                      className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/5 px-2.5 py-1 text-xs font-medium text-foreground transition hover:bg-sky-500/15"
+                      className="inline-flex min-h-8 items-center gap-1 rounded-full border border-info/35 bg-info-soft px-2.5 py-1 text-xs font-medium text-foreground transition hover:opacity-90"
                     >
                       {t.nameRu}
                     </Link>
@@ -815,7 +819,7 @@ function Diary() {
             )}
             {e.note && <p className="mt-2 text-xs text-muted-foreground">{e.note}</p>}
             {e.injury && (
-              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+              <p className="mt-1.5 flex items-center gap-1.5 text-xs text-warning-ink">
                 <HeartPulse className="h-3.5 w-3.5" />
                 {e.injury}
               </p>

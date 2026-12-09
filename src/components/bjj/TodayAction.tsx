@@ -43,11 +43,11 @@ export function TodayAction({ insights }: { insights: Insight[] }) {
 
   return (
     <div className="space-y-2">
-      <section className="rounded-2xl border-2 border-ring/50 bg-primary/5 p-4">
-        <p className="mb-1.5 flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-primary">
+      <section className="rounded-2xl border border-primary/40 bg-card p-4 shadow-sm">
+        <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-primary">
           <Clock className="h-3.5 w-3.5" /> Сегодня · 3 минуты
         </p>
-        <p className="mb-3 text-[15px] font-semibold">{primary.heroReason ?? primary.reason}</p>
+        <p className="mb-3 text-sm font-semibold leading-snug">{primary.heroReason ?? primary.reason}</p>
         {heroTech && (
           <div className="mb-3">
             <TechniqueRow technique={heroTech} inset />

@@ -138,21 +138,34 @@ export function ActivityHeatmap({
               const inMonth = day.getMonth() === view.m;
               const isToday = key === dayKey(today);
               const overPlan = st?.overDates.has(key) ?? false;
+              const ratio = count > 0 ? Math.max(0.35, count / max) : 0;
               const bg =
                 count === 0
                   ? "var(--color-muted)"
-                  : `color-mix(in oklch, var(--color-primary) ${Math.round(Math.max(30, (count / max) * 100))}%, var(--color-muted))`;
+                  : `color-mix(in oklab, var(--color-primary) ${Math.round(ratio * 100)}%, var(--color-muted))`;
+              // При низкой интенсивности в тёмной теме ячейка остаётся тёмной — нужен светлый текст (text-foreground)
+              const textCls =
+                count === 0
+                  ? "text-muted-foreground"
+                  : ratio < 0.6
+                    ? "font-semibold text-foreground dark:text-foreground"
+                    : "font-semibold text-primary-foreground";
               return (
                 <div
                   key={key}
-                  className={`relative grid h-8 place-items-center rounded-md text-[10px] tabular-nums ${
+                  className={`relative grid h-8 place-items-center rounded-md text-[11px] tabular-nums ${
                     inMonth ? "" : "opacity-35"
-                  } ${count > 0 ? "font-semibold text-primary-foreground" : "text-muted-foreground"}`}
+                  } ${textCls}`}
                   style={{ background: bg, boxShadow: isToday ? "inset 0 0 0 1.5px var(--color-primary)" : undefined }}
                   title={count > 0 ? `${key}: техник ${count}${overPlan ? ", сверх плана" : ""}` : key}
                 >
                   {day.getDate()}
-                  {overPlan && <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full" style={{ background: "var(--brand-gold)" }} />}
+                  {overPlan && (
+                    <span
+                      className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full ring-1 ring-card"
+                      style={{ background: "var(--brand-gold)" }}
+                    />
+                  )}
                 </div>
               );
               })}

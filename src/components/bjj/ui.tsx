@@ -4,7 +4,7 @@
 // карточки-контейнеры rounded-2xl.
 
 import { useEffect } from "react";
-import { X } from "lucide-react";
+import { ArrowLeft, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ---- Кнопка ----------------------------------------------------------------
@@ -22,9 +22,9 @@ type ButtonSize = "sm" | "md" | "lg";
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-primary text-primary-foreground hover:opacity-90",
   secondary: "border border-border bg-card text-foreground hover:bg-muted",
-  soft: "bg-primary/10 text-primary hover:bg-primary/20",
+  soft: "bg-primary-soft text-primary hover:opacity-90",
   ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
-  danger: "border border-destructive/30 bg-card text-destructive hover:bg-destructive/10",
+  danger: "border border-destructive/35 bg-card text-destructive hover:bg-destructive-soft",
 };
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {
@@ -129,18 +129,18 @@ export function Sheet({
       aria-modal="true"
     >
       <button
-        className="absolute inset-0 bg-black/45 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/45 backdrop-blur-sm dark:bg-black/70"
         aria-label="Закрыть"
         onClick={onClose}
       />
 
-      <div className="relative z-10 flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-2xl sm:rounded-3xl">
+      <div className="relative z-10 flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-2xl dark:border-white/15 dark:bg-card sm:rounded-3xl">
         {/* Индикатор свайпа мобильной шторки */}
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" aria-hidden="true" />
         <div className="flex items-center gap-4 border-b border-border p-4">
           <div className="min-w-0 flex-1">
             {kicker && (
-              <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
                 {kicker}
               </p>
             )}
@@ -234,9 +234,7 @@ export function Chip({
       )}
       style={{
         borderColor: active ? "var(--color-primary)" : "var(--color-border)",
-        background: active
-          ? "color-mix(in oklch, var(--color-primary) 12%, var(--color-card))"
-          : "var(--color-card)",
+        background: active ? "var(--color-primary-soft)" : "var(--color-card)",
         color: active ? "var(--color-primary)" : "var(--color-foreground)",
       }}
     >
@@ -257,7 +255,7 @@ export function FilterRow({
 }) {
   return (
     <div>
-      <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+      <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
         {icon}
         {label}
       </p>
@@ -277,9 +275,9 @@ export function Badge({
   // warn — ограничение по поясу (янтарный), danger — запрещено (красный); default — нейтральный
   const cls =
     tone === "warn"
-      ? "bg-amber-500/15 text-amber-700 dark:text-amber-400"
+      ? "bg-warning-soft text-warning-ink"
       : tone === "danger"
-        ? "bg-destructive/15 text-destructive"
+        ? "bg-destructive-soft text-destructive"
         : "bg-muted text-muted-foreground";
   return <span className={`rounded-full px-2 py-0.5 ${cls}`}>{children}</span>;
 }
@@ -324,11 +322,118 @@ export function Toggle({
       className="rounded-xl border-2 p-2.5 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{
         borderColor: active ? "var(--color-primary)" : "var(--color-border)",
-        background: active
-          ? "color-mix(in oklch, var(--color-primary) 10%, var(--color-card))"
-          : "var(--color-card)",
+        background: active ? "var(--color-primary-soft)" : "var(--color-card)",
       }}
     >
+      {label}
+    </button>
+  );
+}
+
+// Единый переключатель режимов (2-3 вкладки внутри экрана, напр. Генератор / Сценарии)
+export function SegmentedControl<T extends string>({
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  value: T;
+  onChange: (next: T) => void;
+  options: { value: T; label: string; icon?: React.ReactNode }[];
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn("grid gap-1 rounded-xl bg-muted p-1", className)}
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+      role="tablist"
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              "flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 py-2 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              active
+                ? "bg-card font-semibold text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {opt.icon}
+            <span className="truncate">{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// Единое поле поиска с крупной зоной нажатия у кнопки очистки (40px+)
+export function SearchInput({
+  value,
+  onChange,
+  placeholder,
+  surface = "card",
+  className,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  placeholder?: string;
+  surface?: "card" | "background";
+  className?: string;
+}) {
+  return (
+    <div className={cn("relative", className)}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <input
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className={cn(
+          "w-full rounded-xl border border-input py-2.5 pl-9 pr-11 text-sm outline-none focus:ring-2 focus:ring-ring",
+          surface === "background" ? "bg-background" : "bg-card",
+        )}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="absolute right-0.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          aria-label="Очистить"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+// Единая кнопка возврата с тап-таргетом >= 44px
+export function BackButton({
+  label = "Назад",
+  onClick,
+  className,
+}: {
+  label?: string;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "-mx-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        className,
+      )}
+    >
+      <ArrowLeft className="h-4 w-4" />
       {label}
     </button>
   );

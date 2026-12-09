@@ -49,7 +49,7 @@ export function GapCard({
 
   if (state === "prompt") {
     return (
-      <section className="rounded-2xl border border-ring/50 bg-primary/5 p-4">
+      <section className="rounded-2xl border border-border bg-card p-4">
         <h2 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
           <Compass className="h-4 w-4 text-primary" />
           Каким стилем хочешь играть?
@@ -64,7 +64,7 @@ export function GapCard({
               <button
                 key={s}
                 onClick={() => onPickStyle?.(s)}
-                className="flex items-center gap-2 rounded-xl border-2 border-border bg-card p-2 text-left transition-all hover:border-ring"
+                className="flex items-center gap-2 rounded-xl border border-border bg-card p-2 text-left transition-all hover:border-primary"
               >
                 <Icon className="h-4 w-4 shrink-0 text-foreground/80" strokeWidth={1.9} />
                 <span className="truncate text-xs font-medium">{STYLE_META[s].ru}</span>

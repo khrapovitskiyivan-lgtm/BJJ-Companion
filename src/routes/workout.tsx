@@ -15,7 +15,7 @@ import type {
   Workout,
   WorkoutConfig,
 } from "@/lib/bjj/types";
-import { Button, Chip, FilterRow, PageHeader } from "@/components/bjj/ui";
+import { Button, Chip, FilterRow, PageHeader, SegmentedControl } from "@/components/bjj/ui";
 import { WorkoutRunner } from "@/components/bjj/WorkoutRunner";
 import { Flame, Snowflake, Sparkles, Timer, Dumbbell, Swords, NotebookPen, Play, UserRound } from "lucide-react";
 
@@ -71,14 +71,14 @@ function WorkoutPage() {
           className="px-1"
         />
 
-        <div className="grid grid-cols-2 gap-2">
-          <SubTab active={tab === "generator"} onClick={() => navigate({ search: {} })} icon={<Dumbbell className="h-4 w-4" />}>
-            Генератор
-          </SubTab>
-          <SubTab active={tab === "scenarios"} onClick={() => navigate({ search: { tab: "scenarios" } })} icon={<Swords className="h-4 w-4" />}>
-            Сценарии
-          </SubTab>
-        </div>
+        <SegmentedControl
+          value={tab}
+          onChange={(next) => navigate({ search: next === "scenarios" ? { tab: "scenarios" } : {} })}
+          options={[
+            { value: "generator", label: "Генератор", icon: <Dumbbell className="h-4 w-4" /> },
+            { value: "scenarios", label: "Сценарии", icon: <Swords className="h-4 w-4" /> },
+          ]}
+        />
 
         {tab === "generator" ? (
           <WorkoutGenerator
@@ -96,30 +96,6 @@ function WorkoutPage() {
         )}
       </div>
     </AppShell>
-  );
-}
-
-function SubTab({
-  active,
-  onClick,
-  icon,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex items-center justify-center gap-2 rounded-xl border-2 py-2.5 text-sm font-medium transition-all ${
-        active ? "border-ring bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground"
-      }`}
-    >
-      {icon}
-      {children}
-    </button>
   );
 }
 
@@ -281,29 +257,29 @@ function WorkoutGenerator({
           ))}
         </FilterRow>
 
-        <Button variant="primary" size="lg" fullWidth onClick={handleGenerate} className="shadow-sm">
-          Сгенерировать заново
+        <Button variant="secondary" size="md" fullWidth onClick={handleGenerate}>
+          Обновить подборку
         </Button>
       </section>
 
       {workout && (
         <section className="space-y-4">
           {workout.theme && (
-            <div className="rounded-2xl border-2 border-ring bg-primary/5 p-4">
-              <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Тема</p>
+            <div className="rounded-2xl border border-primary/35 bg-primary-soft p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-primary">Тема</p>
               <p className="mt-0.5 text-base font-semibold">
                 {TECH_BY_ID[workout.theme.anchorId]?.nameRu ?? "Отработка"}
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">{workout.theme.reason}</p>
             </div>
           )}
-          {/* Рамкой, а не заливкой: главное действие экрана выше — генератор */}
+          {/* Главное действие экрана — запуск отработки */}
           <Button
-            variant="soft"
+            variant="primary"
             size="lg"
             fullWidth
             onClick={() => { track("workout_run", source); onRun(); }}
-            className="border-2 border-ring text-foreground"
+            className="shadow-sm"
           >
             <Play className="h-4 w-4" />
             Запустить отработку
@@ -394,8 +370,8 @@ function SourceTile({
     <button
       type="button"
       onClick={onClick}
-      className={`flex flex-col items-start gap-0.5 rounded-xl border-2 p-3 text-left transition-all ${
-        active ? "border-ring bg-primary/10" : "border-border bg-card"
+      className={`flex flex-col items-start gap-0.5 rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+        active ? "border-primary bg-primary-soft" : "border-border bg-card"
       }`}
     >
       <span className={`flex items-center gap-1.5 text-sm font-semibold ${active ? "" : "text-muted-foreground"}`}>

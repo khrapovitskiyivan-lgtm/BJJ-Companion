@@ -5,7 +5,7 @@ import { TechniquesTabs } from "@/components/bjj/TechniquesTabs";
 import { TechniqueRow } from "@/components/bjj/TechniqueCard";
 import { GlossaryProvider, GlossaryText } from "@/components/bjj/GlossaryText";
 import { parseHtmlList } from "@/components/bjj/technique/TechniqueSections";
-import { Chip, EmptyState, PageHeader } from "@/components/bjj/ui";
+import { BackButton, Button, Chip, EmptyState, PageHeader, SearchInput, SegmentedControl } from "@/components/bjj/ui";
 import { TECHNIQUES, TECH_BY_ID, useTechniqueContent } from "@/lib/bjj/data";
 import { GROUP_LABEL } from "@/lib/bjj/constants";
 import {
@@ -17,14 +17,12 @@ import {
 import type { Group, Technique } from "@/lib/bjj/types";
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
   ChevronRight,
   Compass,
   Search,
   Shield,
-  X,
 } from "lucide-react";
 
 type SituationsSearch = {
@@ -163,15 +161,9 @@ function Decide() {
     const paired = situationId != null ? getPairedSituation(situationId) : null;
     return (
       <div className="space-y-4">
-        <button
-          onClick={() => navigate({ search: {} })}
-          className="-mx-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          К ситуациям
-        </button>
+        <BackButton label="К ситуациям" onClick={() => navigate({ search: {} })} />
         <div className="rounded-2xl border border-border bg-card p-4">
-          <p className="text-[11px] uppercase tracking-widest text-muted-foreground">Твоя ситуация</p>
+          <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">Твоя ситуация</p>
           <h2 className="mt-0.5 text-base font-semibold">
             {(situationId != null && SITUATION_SLOT_LABEL[situationId]) || situation.nameRu}
           </h2>
@@ -211,22 +203,14 @@ function Decide() {
   return (
     <div className="space-y-3">
       {/* Переключатель режимов: Позиции / Против приёма */}
-      <div className="grid grid-cols-2 gap-2">
-        <ModeTab
-          active={!isVsMode}
-          onClick={() => navigate({ search: {} })}
-          icon={<Compass className="h-4 w-4" />}
-        >
-          Позиции
-        </ModeTab>
-        <ModeTab
-          active={isVsMode}
-          onClick={() => navigate({ search: { mode: "vs" } })}
-          icon={<Shield className="h-4 w-4" />}
-        >
-          Против приёма
-        </ModeTab>
-      </div>
+      <SegmentedControl
+        value={isVsMode ? "vs" : "pos"}
+        onChange={(next) => navigate({ search: next === "vs" ? { mode: "vs" } : {} })}
+        options={[
+          { value: "pos", label: "Позиции", icon: <Compass className="h-4 w-4" /> },
+          { value: "vs", label: "Против приёма", icon: <Shield className="h-4 w-4" /> },
+        ]}
+      />
 
       <p className="px-1 text-xs text-muted-foreground">
         {isVsMode
@@ -234,26 +218,12 @@ function Decide() {
           : "Выбери позицию и сторону, покажем, что из неё делать: атаки, свипы, переходы и выходы."}
       </p>
 
-      {/* Поиск с кнопкой очистки */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={isVsMode ? "Найти приём (нислайс, треугольник, армбар)…" : "Найти позицию…"}
-          className="w-full rounded-xl border border-input bg-card py-2.5 pl-9 pr-9 text-sm outline-none focus:ring-2 focus:ring-ring"
-        />
-        {query && (
-          <button
-            type="button"
-            onClick={() => setQuery("")}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted"
-            aria-label="Очистить"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      {/* Поиск с крупной кнопкой очистки */}
+      <SearchInput
+        value={query}
+        onChange={setQuery}
+        placeholder={isVsMode ? "Найти приём (нислайс, треугольник, армбар)…" : "Найти позицию…"}
+      />
 
       {!isVsMode ? (
         <>
@@ -269,13 +239,9 @@ function Decide() {
               hint="Попробуй другой запрос или посмотри контры против приёма."
               action={
                 q && matchedVsAll.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate({ search: { mode: "vs" } })}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground"
-                  >
+                  <Button variant="primary" size="sm" onClick={() => navigate({ search: { mode: "vs" } })}>
                     Найти «{query.trim()}» в «Против приёма» ({matchedVsAll.length})
-                  </button>
+                  </Button>
                 ) : undefined
               }
             />
@@ -320,13 +286,9 @@ function Decide() {
               hint="Попробуй другой запрос или сними фильтр."
               action={
                 q && matchedPosCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => navigate({ search: {} })}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground"
-                  >
+                  <Button variant="primary" size="sm" onClick={() => navigate({ search: {} })}>
                     Найти «{query.trim()}» в «Позициях» ({matchedPosCount})
-                  </button>
+                  </Button>
                 ) : undefined
               }
             />
@@ -345,7 +307,7 @@ function Decide() {
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {answers.length > 0 && (
-                        <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-400">
+                        <span className="rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-medium tabular-nums text-info-ink">
                           {answers.length}
                         </span>
                       )}
@@ -370,16 +332,10 @@ function CounterDetail({ tech, onBack }: { tech: Technique; onBack: () => void }
 
   return (
     <GlossaryProvider className="space-y-4">
-      <button
-        onClick={onBack}
-        className="-mx-2 inline-flex min-h-11 items-center gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        К ситуациям
-      </button>
+      <BackButton label="К ситуациям" onClick={onBack} />
 
       <div className="rounded-2xl border border-border bg-card p-4">
-        <p className="text-[11px] uppercase tracking-widest text-sky-700 dark:text-sky-400">Соперник делает</p>
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-info-ink">Соперник делает</p>
         <h2 className="mt-0.5 text-base font-semibold">{tech.nameRu}</h2>
         <p className="text-xs text-muted-foreground">{tech.nameEn}</p>
         <Link
@@ -393,7 +349,7 @@ function CounterDetail({ tech, onBack }: { tech: Technique; onBack: () => void }
       </div>
 
       {tapWarning && tapWarning !== "Нет" && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
+        <div className="flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning-soft px-3.5 py-2.5 text-xs text-warning-ink">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             <b>Когда стучать:</b> <GlossaryText text={tapWarning} excludeTechId={tech.id} />
@@ -404,15 +360,15 @@ function CounterDetail({ tech, onBack }: { tech: Technique; onBack: () => void }
       {!content && <div className="h-28 animate-pulse rounded-2xl bg-muted" aria-hidden />}
 
       {content && counterItems.length > 0 && (
-        <section className="rounded-2xl border-l-4 border-l-sky-500 border-y border-r border-sky-500/20 bg-sky-500/5 p-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <Shield className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+        <section className="rounded-2xl border border-info/35 bg-info-soft p-4">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-info-ink">
+            <Shield className="h-4 w-4 shrink-0 text-info-ink" />
             Что делать в ответ
           </h3>
           <ul className="mt-2.5 space-y-2">
             {counterItems.map((it, i) => (
-              <li key={i} className="flex gap-2 text-sm leading-relaxed">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-sky-600 dark:text-sky-400" />
+              <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-info-ink" />
                 <span>
                   <GlossaryText text={it} excludeTechId={tech.id} />
                 </span>
@@ -431,36 +387,11 @@ function CounterDetail({ tech, onBack }: { tech: Technique; onBack: () => void }
   );
 }
 
-function ModeTab({
-  active,
-  onClick,
-  icon,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex items-center justify-center gap-2 rounded-xl border-2 py-2.5 text-sm font-medium transition-all ${
-        active ? "border-ring bg-primary/10 text-foreground" : "border-border bg-card text-muted-foreground"
-      }`}
-    >
-      {icon}
-      {children}
-    </button>
-  );
-}
-
 function RoleBtn({ slot, onGo }: { slot: SituationSlot; onGo: (id: number) => void }) {
   return (
     <button
       onClick={() => onGo(slot.id)}
-      className="rounded-lg border border-border bg-card px-1 py-2 text-center text-xs font-medium text-primary transition hover:bg-muted"
+      className="min-h-10 rounded-xl border border-border bg-card px-1 py-2 text-center text-xs font-medium text-primary transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       {slot.verb}
     </button>
