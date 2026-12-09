@@ -7,7 +7,7 @@ import { useProgress, useProfile, useReviewed, useFavorites, useDiary } from "@/
 import { track } from "@/lib/bjj/telemetry";
 import { effectiveStyleSet } from "@/lib/bjj/workoutCluster";
 import { knownCount, nextStep, cardReason } from "@/lib/bjj/coachCard";
-import { haptic, isTelegram } from "@/lib/telegram";
+import { haptic } from "@/lib/telegram";
 import { legalStatus, legalLabel, type LegalValue } from "@/lib/bjj/legal";
 import type { Belt, ProgressStatus, Technique } from "@/lib/bjj/types";
 import {
@@ -246,17 +246,13 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
       </div>
 
       <div className="flex items-center justify-between">
-        {/* Внутри Telegram уже есть нативная BackButton; в вебе оставляем единую BackButton */}
-        {!isTelegram() ? (
-          <BackButton
-            onClick={() => {
-              if (window.history.length > 1) router.history.back();
-              else void router.navigate({ to: "/progress" });
-            }}
-          />
-        ) : (
-          <span />
-        )}
+        <BackButton
+          className="mx-0 min-h-9 rounded-xl border border-primary/30 bg-primary-soft px-3 text-[13px] font-semibold text-primary hover:bg-primary-soft hover:text-primary hover:opacity-90"
+          onClick={() => {
+            if (window.history.length > 1) router.history.back();
+            else void router.navigate({ to: "/map" });
+          }}
+        />
         <div className="flex items-center gap-2">
           <button
             onClick={() => {
