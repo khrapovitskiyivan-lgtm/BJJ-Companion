@@ -360,7 +360,7 @@ function CounterDetail({ tech, onBack }: { tech: Technique; onBack: () => void }
       {!content && <div className="h-28 animate-pulse rounded-2xl bg-muted" aria-hidden />}
 
       {content && counterItems.length > 0 && (
-        <section className="rounded-2xl border border-info/35 bg-info-soft p-4">
+        <section className="rounded-2xl border-l-4 border-l-info border-y border-r border-info/35 bg-info-soft p-4">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-info-ink">
             <Shield className="h-4 w-4 shrink-0 text-info-ink" />
             Что делать в ответ

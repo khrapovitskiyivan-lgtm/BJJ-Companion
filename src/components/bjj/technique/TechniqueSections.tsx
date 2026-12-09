@@ -24,7 +24,7 @@ export function MechanismSection({ html, techId }: { html: string; techId?: numb
   const items = parseHtmlList(html);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4">
+    <section className="rounded-2xl border-l-4 border-l-primary border-y border-r border-border bg-card p-4">
       <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
         <ListOrdered className="h-4 w-4 shrink-0 text-primary" />
         Механика
@@ -57,7 +57,7 @@ export function InsightSection({ html, techId }: { html: string; techId?: number
   const items = parseHtmlList(html);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4">
+    <section className="rounded-2xl border-l-4 border-l-primary/70 border-y border-r border-border bg-primary-soft p-4">
       <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold">
         <KeyRound className="h-4 w-4 shrink-0 text-primary" />
         Ключевые моменты
@@ -129,7 +129,7 @@ export function WarningSection({ html, techId }: { html: string; techId?: number
   const items = parseHtmlList(html);
 
   return (
-    <section className="rounded-2xl border border-destructive/30 bg-destructive-soft p-4">
+    <section className="rounded-2xl border-l-4 border-l-destructive border-y border-r border-destructive/30 bg-destructive-soft p-4">
       <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-destructive">
         <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
         Типичные ошибки
@@ -160,7 +160,7 @@ export function PracticeSection({ html, techId }: { html: string; techId?: numbe
   const items = parseHtmlList(html);
 
   return (
-    <section className="rounded-2xl border border-border bg-card p-4">
+    <section className="rounded-2xl border-l-4 border-l-success-ink border-y border-r border-success/30 bg-success-soft p-4">
       <h2 className="mb-2.5 flex items-center gap-2 text-sm font-semibold text-success-ink">
         <Dumbbell className="h-4 w-4 shrink-0 text-success-ink" />
         Дриллы
@@ -201,7 +201,7 @@ export function CounterSection({
   if (!items.length && !counterTechs.length) return null;
 
   return (
-    <section className="rounded-2xl border border-info/35 bg-info-soft p-4">
+    <section className="rounded-2xl border-l-4 border-l-info border-y border-r border-info/35 bg-info-soft p-4">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-info-ink">
         <Shield className="h-4 w-4 shrink-0 text-info-ink" />
         Защита и контры
