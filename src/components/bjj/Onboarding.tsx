@@ -31,8 +31,9 @@ export function Onboarding({
 }) {
   const [step, setStep] = useState<Step>(0);
   const [belt, setBelt] = useState<Belt>("white");
-  const [gi, setGi] = useState(true);
-  const [noGi, setNoGi] = useState(true);
+  // По умолчанию формат не выбран: пользователь явно отмечает «Ги», «Но-ги» или оба
+  const [gi, setGi] = useState(false);
+  const [noGi, setNoGi] = useState(false);
   const [goal, setGoal] = useState<Goal | null>("hobby");
   const [frequency, setFrequency] = useState<Frequency | null>(3);
   const [known, setKnown] = useState<number[]>([]);
@@ -107,29 +108,37 @@ export function Onboarding({
                 <p className="text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                   Формат тренировок
                 </p>
-                {/* 3 взаимоисключающих варианта: клик всегда включает выбранный формат, без путаницы */}
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { key: "gi", label: "Ги", active: gi && !noGi, onPick: () => { setGi(true); setNoGi(false); } },
-                      { key: "nogi", label: "Но-ги", active: !gi && noGi, onPick: () => { setGi(false); setNoGi(true); } },
-                      { key: "both", label: "Ги и но-ги", active: gi && noGi, onPick: () => { setGi(true); setNoGi(true); } },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={opt.onPick}
-                      className={`min-h-12 rounded-2xl border-2 px-2 py-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                        opt.active
-                          ? "border-primary bg-primary-soft text-primary"
-                          : "border-border bg-card text-foreground hover:bg-muted"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={gi}
+                    onClick={() => setGi((v) => !v)}
+                    className={`min-h-12 rounded-2xl border-2 px-4 py-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      gi
+                        ? "border-primary bg-primary-soft text-primary"
+                        : "border-border bg-card text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    Ги (в куртке)
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={noGi}
+                    onClick={() => setNoGi((v) => !v)}
+                    className={`min-h-12 rounded-2xl border-2 px-4 py-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      noGi
+                        ? "border-primary bg-primary-soft text-primary"
+                        : "border-border bg-card text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    Но-ги (без ги)
+                  </button>
                 </div>
+                {!gi && !noGi && (
+                  <p className="text-center text-xs text-muted-foreground">
+                    Выбери один или оба формата
+                  </p>
+                )}
               </div>
             </div>
           )}
