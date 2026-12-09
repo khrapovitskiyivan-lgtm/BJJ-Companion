@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { BottomNav } from "./BottomNav";
 import { Onboarding } from "./Onboarding";
 import { ConsentGate } from "./ConsentGate";
@@ -69,25 +69,12 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   const { reviewed } = useReviewed();
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Нативная кнопка «Назад» Telegram на внутренних экранах (карточка техники, о приложении, политика и т.д.)
+  // Держим системную кнопку Telegram в режиме «Закрыть» (возврат делаем своими кнопками «Назад»)
   useEffect(() => {
-    const isRootTab =
-      pathname === "/" ||
-      pathname === "/progress" ||
-      pathname === "/diary" ||
-      pathname === "/map" ||
-      pathname === "/workout";
-    return syncTelegramBackButton(!isRootTab, () => {
-      if (window.history.length > 1) {
-        router.history.back();
-      } else {
-        void navigate({ to: "/progress" });
-      }
-    });
-  }, [pathname, router, navigate]);
+    return syncTelegramBackButton(false, () => {});
+  }, []);
 
   useEffect(() => {
     if (!hydrated) return;

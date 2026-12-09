@@ -954,19 +954,19 @@ export function TechniqueAtlas({
 
           {/* Строка 4: хлебные крошки пути по цепочке */}
           {history.length > 0 && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-2 py-1.5">
+            <div className="flex items-center gap-2 rounded-2xl border border-primary/30 bg-card p-1.5 shadow-2xs">
               <button
                 type="button"
                 onClick={goBack}
-                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg bg-muted px-2 text-xs font-medium text-foreground transition hover:bg-muted/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-primary/30 bg-primary-soft px-3 text-[13px] font-semibold text-primary transition hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <ArrowLeft className="h-4 w-4" />
                 <span>Назад</span>
               </button>
 
               <div
                 ref={breadcrumbsRef}
-                className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto text-xs"
+                className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto pr-1 text-xs"
               >
                 {history.map((id, idx) => {
                   const item = TECH_BY_ID[id];
