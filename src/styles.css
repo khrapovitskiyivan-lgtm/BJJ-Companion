@@ -125,6 +125,20 @@
   --success-soft: oklch(0.95 0.03 155);
   --status-progress: oklch(0.5 0.12 276.5);
   --status-idle: oklch(0.85 0.01 275);
+
+  /* Интерактивная карта /map: холст и 10 групп техник (WCAG AA >= 5.9:1 на белой карточке) */
+  --map-bg: oklch(0.962 0.008 270);
+  --map-dot: oklch(0.80 0.015 270);
+  --group-fundamentals: oklch(0.46 0.015 260);
+  --group-position: oklch(0.49 0.095 165);
+  --group-submission: oklch(0.50 0.17 28);
+  --group-sweep: oklch(0.50 0.105 72);
+  --group-guard_pass: oklch(0.50 0.105 240);
+  --group-takedown: oklch(0.47 0.14 285);
+  --group-transition: oklch(0.50 0.15 345);
+  --group-system: oklch(0.43 0.15 270);
+  --group-escape: oklch(0.48 0.13 138);
+  --group-retention: oklch(0.49 0.075 185);
 }
 
 .dark {
@@ -162,12 +176,12 @@
   --input: oklch(1 0 0 / 20%);
   --ring: oklch(0.74 0.11 274);
 
-  /* В тёмной теме чёрный пояс поднят до графита 0.46 (~3.1:1 к карточке), чтобы не пропадал */
+  /* В тёмной теме чёрный пояс поднят до графита 0.53 (~3.4:1 к карточке), чтобы не пропадал */
   --belt-white: oklch(0.86 0.006 90);
   --belt-blue: oklch(0.70 0.11 240);
   --belt-purple: oklch(0.66 0.13 305);
   --belt-brown: oklch(0.55 0.09 55);
-  --belt-black: oklch(0.46 0.018 260);
+  --belt-black: oklch(0.53 0.018 260);
   --belt-white-ink: oklch(0.18 0.02 260);
   --belt-blue-ink: oklch(0.16 0.02 260);
   --belt-purple-ink: oklch(0.16 0.02 260);
@@ -179,6 +193,20 @@
   --success-soft: oklch(0.26 0.055 155);
   --status-progress: oklch(0.72 0.12 274);
   --status-idle: oklch(0.42 0.01 270);
+
+  /* Интерактивная карта /map: OLED-холст и 10 групп техник (контраст >= 6.7:1 на тёмной карточке) */
+  --map-bg: oklch(0.115 0.014 260);
+  --map-dot: oklch(0.32 0.018 265);
+  --group-fundamentals: oklch(0.73 0.018 260);
+  --group-position: oklch(0.74 0.13 165);
+  --group-submission: oklch(0.72 0.16 28);
+  --group-sweep: oklch(0.76 0.14 75);
+  --group-guard_pass: oklch(0.73 0.13 240);
+  --group-takedown: oklch(0.73 0.13 285);
+  --group-transition: oklch(0.74 0.14 345);
+  --group-system: oklch(0.72 0.14 272);
+  --group-escape: oklch(0.75 0.13 138);
+  --group-retention: oklch(0.74 0.11 185);
 }
 
 @layer base {

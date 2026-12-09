@@ -1,110 +1,167 @@
 import { useMemo } from "react";
 import { useNodes, useViewport } from "@xyflow/react";
-import { NODE_W, NODE_H } from "./flowLayout";
-import type { Belt } from "@/lib/bjj/types";
+import { NODE_H, NODE_W, type EdgeKind } from "./flowLayout";
 
 interface EdgeLite {
   id: string;
   source: string;
   target: string;
-  data?: { kind?: "flow" | "alt" };
+  data?: { kind?: EdgeKind };
 }
 
-// Цвет связи по поясу техники, к которой она ведёт. Белый пояс — серый (сам свотч
-// --belt-white почти белый и на карте невидим), остальные — цвет пояса.
-const EDGE_BELT_COLOR: Record<Belt, string> = {
-  white: "var(--color-muted-foreground)",
-  blue: "var(--belt-blue)",
-  purple: "var(--belt-purple)",
-  brown: "var(--belt-brown)",
-  black: "var(--belt-black)",
+// Семантические цвета связей (работают в светлой и тёмной OLED теме):
+//   setup   — серый (откуда попадаешь)
+//   chain   — primary (куда продолжить / сабмишн)
+//   counter — warning-ink пунктир (контры соперника)
+//   alt     — серый мелкий пунктир (альтернативы)
+const EDGE_STYLE: Record<
+  EdgeKind,
+  { stroke: string; width: number; dash?: string; baseOpacity: number; arrow: boolean }
+> = {
+  setup: {
+    stroke: "var(--color-muted-foreground)",
+    width: 1.6,
+    baseOpacity: 0.65,
+    arrow: true,
+  },
+  chain: {
+    stroke: "var(--color-primary)",
+    width: 2.1,
+    baseOpacity: 0.88,
+    arrow: true,
+  },
+  counter: {
+    stroke: "var(--warning-ink)",
+    width: 2.0,
+    dash: "6 4",
+    baseOpacity: 0.85,
+    arrow: true,
+  },
+  alt: {
+    stroke: "var(--color-muted-foreground)",
+    width: 1.4,
+    dash: "2 4",
+    baseOpacity: 0.5,
+    arrow: false,
+  },
 };
 
-// Свой слой рёбер поверх React Flow: измерение узлов/хендлов в нашем стеке не работает,
-// поэтому рисуем кривые сами по координатам ELK. Связь красится цветом пояса соседа
-// (не фокусной техники), связи вне фокуса — полупрозрачные. Пути мемоизированы;
-// вьюпорт двигает только <g>. Стрелка наследует цвет линии через fill="context-stroke".
+// Свой слой SVG-рёбер поверх React Flow: берёт реальные ширины/высоты узлов,
+// разносит точки выхода (fan-out) и гасит неактивные связи при инспекции узла.
 export function FlowEdges({
   edges,
-  focusId,
+  inspectedId,
 }: {
   edges: EdgeLite[];
-  focusId?: string;
+  inspectedId?: string | null;
 }) {
   const nodes = useNodes();
   const { x, y, zoom } = useViewport();
-  const gray = "var(--color-muted-foreground)";
 
-  const paths = useMemo(() => {
-    const pos = new Map(nodes.map((n) => [n.id, n.position]));
-    const beltOf = new Map(
-      nodes.map((n) => [n.id, (n.data as { tech?: { belt?: Belt } })?.tech?.belt]),
+  const rendered = useMemo(() => {
+    const boxes = new Map(
+      nodes.map((n) => [
+        n.id,
+        {
+          x: n.position.x,
+          y: n.position.y,
+          w: n.measured?.width ?? n.width ?? NODE_W,
+          h: n.measured?.height ?? n.height ?? NODE_H,
+        },
+      ]),
     );
-    const out: React.ReactNode[] = [];
+
+    // Группируем исходящие/входящие по source, чтобы разносить порты на грани (fan-out)
+    const outGroups = new Map<string, EdgeLite[]>();
     for (const e of edges) {
-      const s = pos.get(e.source);
-      const t = pos.get(e.target);
+      const list = outGroups.get(e.source) ?? [];
+      list.push(e);
+      outGroups.set(e.source, list);
+    }
+
+    const inactive: React.ReactNode[] = [];
+    const active: React.ReactNode[] = [];
+
+    for (const e of edges) {
+      const s = boxes.get(e.source);
+      const t = boxes.get(e.target);
       if (!s || !t) continue;
-      const isFocus = focusId != null && (e.source === focusId || e.target === focusId);
-      // Пояс соседа: конец связи, который не является фокусом (иначе — целевой узел).
-      const otherId = focusId != null && e.source === focusId ? e.target : e.source;
-      const belt = beltOf.get(otherId) ?? beltOf.get(e.target);
-      const stroke = belt ? EDGE_BELT_COLOR[belt] : gray;
 
-      if (e.data?.kind === "alt") {
-        // Альтернатива: горизонтальная пунктирная связь без стрелки
-        // (из левого края фокуса в правый край альтернативы)
-        const sx = s.x;
-        const sy = s.y + NODE_H / 2;
-        const tx = t.x + NODE_W;
-        const ty = t.y + NODE_H / 2;
-        const mx = (sx + tx) / 2;
-        const d = `M ${sx} ${sy} C ${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`;
-        out.push(
-          <path
-            key={e.id}
-            d={d}
-            fill="none"
-            stroke={stroke}
-            strokeWidth={1.3}
-            strokeOpacity={0.55}
-            strokeDasharray="5 4"
-          />,
-        );
-        continue;
-      }
+      const kind: EdgeKind = e.data?.kind ?? "chain";
+      const cfg = EDGE_STYLE[kind];
+      const isInspecting = inspectedId != null;
+      const isHighlighted = !isInspecting || e.source === inspectedId || e.target === inspectedId;
 
-      const sx = s.x + NODE_W / 2;
-      const sy = s.y + NODE_H;
-      const tx = t.x + NODE_W / 2;
+      const siblings = outGroups.get(e.source) ?? [e];
+      const idx = siblings.indexOf(e);
+      const fanOffset =
+        siblings.length > 1
+          ? Math.max(-44, Math.min(44, (idx - (siblings.length - 1) / 2) * 12))
+          : 0;
+
+      const sx = s.x + s.w / 2 + fanOffset;
+      const sy = s.y + s.h;
+      const tx = t.x + t.w / 2;
       const ty = t.y;
       const my = (sy + ty) / 2;
       const d = `M ${sx} ${sy} C ${sx} ${my}, ${tx} ${my}, ${tx} ${ty}`;
-      out.push(
+
+      const strokeWidth = isInspecting && isHighlighted ? cfg.width + 0.6 : cfg.width;
+      const strokeOpacity = isInspecting ? (isHighlighted ? 1 : 0.14) : cfg.baseOpacity;
+
+      if (isInspecting && isHighlighted) {
+        // Halo-подложка под активным ребром для чистых пересечений
+        active.push(
+          <path
+            key={`${e.id}-halo`}
+            d={d}
+            fill="none"
+            stroke="var(--map-bg)"
+            strokeWidth={strokeWidth + 3}
+            strokeLinecap="round"
+          />,
+        );
+      }
+
+      const pathEl = (
         <path
           key={e.id}
           d={d}
           fill="none"
-          stroke={stroke}
-          strokeWidth={isFocus ? 2 : 1.3}
-          strokeOpacity={isFocus ? 0.95 : 0.25}
-          markerEnd="url(#rf-arrow)"
-        />,
+          stroke={cfg.stroke}
+          strokeWidth={strokeWidth}
+          strokeOpacity={strokeOpacity}
+          strokeDasharray={cfg.dash}
+          strokeLinecap="round"
+          markerEnd={cfg.arrow ? "url(#rf-arrow)" : undefined}
+        />
       );
+
+      if (isInspecting && isHighlighted) active.push(pathEl);
+      else inactive.push(pathEl);
     }
-    return out;
-  }, [nodes, edges, focusId]);
+
+    return [...inactive, ...active];
+  }, [nodes, edges, inspectedId]);
 
   return (
     <svg
-      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", overflow: "visible", zIndex: 0 }}
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        pointerEvents: "none",
+        overflow: "visible",
+        zIndex: 0,
+      }}
     >
       <defs>
         <marker id="rf-arrow" markerWidth="7" markerHeight="7" refX="5.5" refY="3" orient="auto">
           <path d="M0 0 L6 3 L0 6 z" fill="context-stroke" />
         </marker>
       </defs>
-      <g transform={`translate(${x} ${y}) scale(${zoom})`}>{paths}</g>
+      <g transform={`translate(${x} ${y}) scale(${zoom})`}>{rendered}</g>
     </svg>
   );
 }

@@ -11,12 +11,12 @@ export const Route = createFileRoute("/map")({
 function MapPage() {
   return (
     <AppShell wide>
-      <div className="space-y-3">
+      <div className="space-y-2">
         <PageHeader kicker="Технический атлас" title="Карта обучения" className="px-1" />
         <TechniquesTabs />
         <ClientOnly
           fallback={
-            <div className="h-[640px] w-full rounded-3xl border border-border bg-card" />
+            <div className="h-[520px] w-full rounded-2xl border border-border bg-card" />
           }
         >
           <TechniqueFlow />
