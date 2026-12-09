@@ -758,7 +758,7 @@ export function TechniqueAtlas({
   if ((zoneFilter === "all" || zoneFilter === "down") && zones.subs.length > 0) {
     outgoingSections.push({
       key: "subs",
-      label: "Сабмишны: финиш",
+      label: "Сабмишены",
       items: zones.subs,
       tone: "sub",
       connectorColor: "var(--group-submission)",
