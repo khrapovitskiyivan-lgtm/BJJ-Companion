@@ -58,13 +58,31 @@ export function pickAnchor(input: {
 }): Technique | null {
   const { available, favorites, progress, entries, styleSet, goal, gi, noGi, avoidId, source } = input;
   const recent = source === "diary" ? recentDiaryIds(entries, RECENT_DAYS, input.today) : new Set<number>();
+  // При генерации по дневнику подмешиваем в пул невыученные контры к частым сабмишнам из caughtBy
+  const counterHoleIds = new Set<number>();
+  if (source === "diary") {
+    const byId = new Map(available.map((t) => [t.id, t]));
+    const sinceMs = (input.today ?? new Date()).getTime() - 30 * DAY_MS;
+    for (const c of topCatchers(entries, 3, { sinceMs })) {
+      const catcher = byId.get(c.id);
+      for (const cid of catcher?.counters ?? []) {
+        if (progress[cid] !== "done") counterHoleIds.add(cid);
+      }
+      for (const t of available) {
+        if (t.setup_from.includes(c.id) && progress[t.id] !== "done") counterHoleIds.add(t.id);
+      }
+    }
+  }
   const pool = available.filter(
-    (t) => t.id !== avoidId && (favorites[t.id] || progress[t.id] === "in_progress" || recent.has(t.id)),
+    (t) =>
+      t.id !== avoidId &&
+      (favorites[t.id] || progress[t.id] === "in_progress" || recent.has(t.id) || counterHoleIds.has(t.id)),
   );
   if (!pool.length) return null;
   const tier = (t: Technique): number => {
-    // diary: свежее из дневника приоритетно; избранное свежее — самый верх
-    if (recent.has(t.id)) return favorites[t.id] ? 4 : 3;
+    // diary: свежее из дневника приоритетно; избранное свежее — самый верх; контры к дырам выше обычного in_progress
+    if (recent.has(t.id)) return favorites[t.id] ? 5 : 4;
+    if (counterHoleIds.has(t.id)) return 3;
     if (favorites[t.id]) return 2;
     if (progress[t.id] === "in_progress") return 1;
     return 0;
@@ -205,8 +223,9 @@ export function themeReason(input: {
   if (progress[anchor.id] === "in_progress") return "Ты это учишь";
   if (recentDiaryIds(entries, RECENT_DAYS, input.today).has(anchor.id)) return "Свежее с тренировки";
   for (const c of topCatchers(entries, 3)) {
-    if (anchor.setup_from.includes(c.id)) {
-      const name = byId.get(c.id)?.nameRu ?? "сабмишна";
+    const catcher = byId.get(c.id);
+    if (anchor.setup_from.includes(c.id) || catcher?.counters?.includes(anchor.id)) {
+      const name = catcher?.nameRu ?? "сабмишна";
       return `Закрывает твою дыру: ${name}`;
     }
   }

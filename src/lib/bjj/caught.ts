@@ -34,11 +34,15 @@ export function topCatchers(
     .map(([id, count]) => ({ id, count }));
 }
 
-// Защиты от сабмишена: побеги первыми (прямой ответ), затем переходы и остальное
+// Защиты от сабмишна: объединяем явные counters цели и обратные setup_from.
+// Побеги и удержание гарда первыми, затем переходы и остальное.
 export function defensesFor(catcherId: number, techniques: Technique[], limit = 4): Technique[] {
-  const rank = (t: Technique) => (t.group === "escape" ? 0 : t.group === "transition" ? 1 : 2);
+  const catcher = techniques.find((t) => t.id === catcherId);
+  const explicit = new Set<number>(catcher?.counters ?? []);
+  const rank = (t: Technique) =>
+    t.group === "escape" ? 0 : t.group === "retention" ? 1 : t.group === "transition" ? 2 : 3;
   return techniques
-    .filter((t) => t.setup_from.includes(catcherId))
-    .sort((a, b) => rank(a) - rank(b) || a.difficulty - b.difficulty)
+    .filter((t) => t.id !== catcherId && (explicit.has(t.id) || t.setup_from.includes(catcherId)))
+    .sort((a, b) => rank(a) - rank(b) || a.difficulty - b.difficulty || a.id - b.id)
     .slice(0, limit);
 }

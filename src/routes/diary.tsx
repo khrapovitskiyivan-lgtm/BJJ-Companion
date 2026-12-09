@@ -335,7 +335,15 @@ function Diary() {
                 <span className="min-w-0 truncate">
                   {tech.nameRu} <span className="text-muted-foreground">({count})</span>
                 </span>
-                {defense && (
+                {tech.hasCounters ? (
+                  <Link
+                    to="/situations"
+                    search={{ mode: "vs", t: tech.id }}
+                    className="shrink-0 font-medium text-sky-700 hover:underline dark:text-sky-400"
+                  >
+                    Защита и контры →
+                  </Link>
+                ) : defense ? (
                   <Link
                     to="/technique/$id"
                     params={{ id: String(defense.id) }}
@@ -343,7 +351,7 @@ function Diary() {
                   >
                     Защита →
                   </Link>
-                )}
+                ) : null}
               </li>
             ))}
           </ul>
@@ -677,7 +685,7 @@ function Diary() {
                 <input
                   value={injury}
                   onChange={(e) => setInjury(e.target.value)}
-                  placeholder="Травма / дискомфорт — зона (необязательно)"
+                  placeholder="Травма / дискомфорт: зона (необязательно)"
                   className="w-full rounded-xl border border-input bg-background py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
               </div>
@@ -713,7 +721,7 @@ function Diary() {
         <EmptyState
           icon={<NotebookPen className="h-8 w-8" />}
           title="Пока нет записей"
-          hint="Отмечайте каждую тренировку — приложение подскажет, что повторить и куда двигаться."
+          hint="Отмечай каждую тренировку: приложение подскажет, что повторить и куда двигаться."
         />
       )}
 
@@ -790,7 +798,18 @@ function Diary() {
                 {e.caughtBy.map((id) => {
                   const t = TECH_BY_ID[id];
                   if (!t) return null;
-                  return <TechniqueChip key={id} technique={t} />;
+                  return t.hasCounters ? (
+                    <Link
+                      key={id}
+                      to="/situations"
+                      search={{ mode: "vs", t: t.id }}
+                      className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/5 px-2.5 py-1 text-xs font-medium text-foreground transition hover:bg-sky-500/15"
+                    >
+                      {t.nameRu}
+                    </Link>
+                  ) : (
+                    <TechniqueChip key={id} technique={t} />
+                  );
                 })}
               </div>
             )}

@@ -47,8 +47,9 @@ export function cardReason(input: {
 }): { kind: "gap" | "style" | "goal"; text: string } | null {
   const { tech, entries, styleSet, goal, byId } = input;
   for (const c of topCatchers(entries, 3)) {
-    if (tech.setup_from.includes(c.id)) {
-      const name = byId.get(c.id)?.nameRu ?? "сабмишена";
+    const catcher = byId.get(c.id);
+    if (tech.setup_from.includes(c.id) || catcher?.counters?.includes(tech.id)) {
+      const name = catcher?.nameRu ?? "сабмишна";
       return { kind: "gap", text: `Закрывает твою дыру: ${name}` };
     }
   }

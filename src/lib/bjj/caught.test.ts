@@ -57,6 +57,14 @@ describe("defensesFor", () => {
     // id, которого нет ни в одном setup_from: возьмём заведомо несуществующий
     expect(defensesFor(-1, TECHNIQUES)).toEqual([]);
   });
+
+  it("находит защиты через новое поле counters у сабмишнов", () => {
+    // Например, рычаг локтя из гарда (id 30) имеет counters
+    const armbar = TECHNIQUES.find((t) => t.id === 30);
+    expect(armbar?.counters?.length).toBeGreaterThan(0);
+    const defs = defensesFor(30, TECHNIQUES);
+    expect(defs.length).toBeGreaterThan(0);
+  });
 });
 
 describe("topCatchers окно", () => {
