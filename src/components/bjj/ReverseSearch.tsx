@@ -89,7 +89,7 @@ export function ReverseSearch({ onClose }: { onClose: () => void }) {
     <Sheet
       kicker="Найди приём по описанию"
       title={title}
-      subtitle={ready ? "Тапни - откроем карточку приёма" : undefined}
+      subtitle={ready ? "Нажми, чтобы открыть карточку приёма" : undefined}
       onClose={onClose}
     >
       {scenario && (

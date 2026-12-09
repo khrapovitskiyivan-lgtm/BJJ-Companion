@@ -80,6 +80,7 @@ export function GlossaryProvider({ children, className = "" }: { children: React
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{pop.term.definition}</p>
                 <Link
                   to="/glossary"
+                  search={{ q: pop.term.term }}
                   onClick={() => setPop(null)}
                   className="mt-2.5 inline-block text-xs font-medium text-primary hover:underline"
                 >
@@ -98,6 +99,7 @@ export function GlossaryProvider({ children, className = "" }: { children: React
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{pop.term.definition}</p>
               <Link
                 to="/glossary"
+                search={{ q: pop.term.term }}
                 onClick={() => setPop(null)}
                 className="mt-2 inline-block text-[11px] font-medium text-primary hover:underline"
               >

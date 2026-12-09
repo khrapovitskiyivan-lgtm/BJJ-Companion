@@ -13,6 +13,10 @@ import { Search, X } from "lucide-react";
 
 export const Route = createFileRoute("/glossary")({
   component: GlossaryPage,
+  // Поддержка deep-link ?q= из поповера GlossaryText
+  validateSearch: (search: Record<string, unknown>): { q?: string } => {
+    return typeof search.q === "string" && search.q.trim() ? { q: search.q.trim() } : {};
+  },
 });
 
 function GlossaryPage() {
@@ -24,7 +28,8 @@ function GlossaryPage() {
 }
 
 function Glossary() {
-  const [query, setQuery] = useState("");
+  const { q: initialQuery } = Route.useSearch();
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [category, setCategory] = useState<GlossaryCategory | "all">("all");
 
   const filtered = useMemo(() => {
@@ -35,7 +40,9 @@ function Glossary() {
       return (
         t.term.toLowerCase().includes(q) ||
         (t.en?.toLowerCase().includes(q) ?? false) ||
-        t.definition.toLowerCase().includes(q)
+        t.definition.toLowerCase().includes(q) ||
+        (t.aliases?.some((a) => a.toLowerCase().includes(q)) ?? false) ||
+        (t.stems?.some((s) => s.toLowerCase().includes(q)) ?? false)
       );
     });
   }, [query, category]);
@@ -81,29 +88,33 @@ function Glossary() {
         )}
       </div>
 
-      {/* Категории */}
-      <div className="-mx-1 flex flex-wrap gap-1.5 px-1">
-        <Chip active={category === "all"} onClick={() => setCategory("all")}>
+      {/* Категории в одну прокручиваемую строку */}
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        <Chip active={category === "all"} onClick={() => setCategory("all")} className="shrink-0">
           Все
         </Chip>
         {GLOSSARY_CATEGORY_ORDER.map((c) => (
-          <Chip key={c} active={category === c} onClick={() => setCategory(c)}>
+          <Chip key={c} active={category === c} onClick={() => setCategory(c)} className="shrink-0">
             {GLOSSARY_CATEGORY_LABEL[c]}
           </Chip>
         ))}
       </div>
 
+      {query.trim() && (
+        <p className="px-1 text-xs text-muted-foreground">Найдено: {filtered.length}</p>
+      )}
+
       {grouped.length === 0 ? (
         <EmptyState
           icon={<Search className="h-8 w-8" />}
           title="Ничего не найдено"
-          hint="Попробуйте другой запрос или снимите фильтр."
+          hint="Попробуй другой запрос или сними фильтр."
         />
       ) : (
         grouped.map((g) => (
           <section key={g.category}>
             <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground">
-              {GLOSSARY_CATEGORY_LABEL[g.category]}
+              {GLOSSARY_CATEGORY_LABEL[g.category]} · {g.items.length}
             </h2>
             <ul className="space-y-2">
               {g.items.map((t) => (

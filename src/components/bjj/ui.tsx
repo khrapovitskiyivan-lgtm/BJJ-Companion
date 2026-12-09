@@ -215,18 +215,23 @@ export function Chip({
   onClick,
   children,
   title,
+  className,
 }: {
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
   title?: string;
+  className?: string;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
       title={title}
-      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+      className={cn(
+        "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
+        className,
+      )}
       style={{
         borderColor: active ? "var(--color-primary)" : "var(--color-border)",
         background: active

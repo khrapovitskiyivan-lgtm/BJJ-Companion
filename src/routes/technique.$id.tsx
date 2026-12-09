@@ -33,7 +33,9 @@ import {
   NeutralSection,
   WarningSection,
   PracticeSection,
+  CounterSection,
 } from "@/components/bjj/technique/TechniqueSections";
+import { getPairedSituation, isSituationPosition } from "@/lib/bjj/situations";
 import { RelatedList } from "@/components/bjj/technique/RelatedList";
 import { NotesSection } from "@/components/bjj/technique/NotesSection";
 import { GlossaryProvider, GlossaryText } from "@/components/bjj/GlossaryText";
@@ -165,25 +167,61 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
   const resolve = (ids: number[]) =>
     ids.map((i) => TECH_BY_ID[i]).filter((x): x is Technique => Boolean(x));
 
-  // Обратные связи вместо смешанного «Используется в» (там были «откуда», пререквизиты
-  // и сетапы вперемешку, лимит 20, повторы «Продолжений»):
-  // «Также отсюда» — техники, у которых эта в «откуда»/«сетапах», но её «дальше» их не называет;
-  // «Открывает для изучения» — техники, у которых эта в «сначала изучить».
-  // Роль: в данных «откуда» у проходов указывает на гард нижнего — на карточке нижнего
-  // это читалось бы как его действие. Показываем только действия своей роли.
+  // Атакующие группы, для которых обратные escape/retention являются контрами соперника,
+  // а не «продолжением» атаки.
+  const isAttackGroup =
+    tech.group === "submission" ||
+    tech.group === "guard_pass" ||
+    tech.group === "sweep" ||
+    tech.group === "takedown";
+
+  // Техники-ответы (контры): явные tech.counters + обратные escape/retention из графа
+  const counterTechs = useMemo(() => {
+    const out: Technique[] = [];
+    const seenIds = new Set<number>();
+    for (const id of tech.counters ?? []) {
+      const t = TECH_BY_ID[id];
+      if (t && t.id !== tech.id && !seenIds.has(t.id)) {
+        seenIds.add(t.id);
+        out.push(t);
+      }
+    }
+    if (isAttackGroup) {
+      for (const t of TECHNIQUES) {
+        if (
+          t.id !== tech.id &&
+          !seenIds.has(t.id) &&
+          (t.group === "escape" || t.group === "retention") &&
+          (t.setup_from.includes(tech.id) || t.common_setups.includes(tech.id))
+        ) {
+          seenIds.add(t.id);
+          out.push(t);
+        }
+      }
+    }
+    return out;
+  }, [tech, isAttackGroup]);
+
+  const counterIdSet = useMemo(() => new Set(counterTechs.map((t) => t.id)), [counterTechs]);
+
+  // Обратные связи: исключаем техники чужой роли и контры соперника (они в блоке «Защита и контры»)
   const isBottom = /\bbottom\b/i.test(tech.nameEn);
   const isTop = /\btop\b/i.test(tech.nameEn);
   const otherRole = (t: Technique) =>
     (isBottom && t.group === "guard_pass") ||
-    (isTop && (t.group === "escape" || t.group === "sweep" || t.group === "retention"));
+    (isTop && (t.group === "escape" || t.group === "sweep" || t.group === "retention")) ||
+    (isAttackGroup && (t.group === "escape" || t.group === "retention"));
   const alsoFrom = TECHNIQUES.filter(
     (t) =>
       t.id !== tech.id &&
       !tech.chain_to.includes(t.id) &&
+      !counterIdSet.has(t.id) &&
       (t.setup_from.includes(tech.id) || t.common_setups.includes(tech.id)) &&
       !otherRole(t),
   );
   const unlocks = TECHNIQUES.filter((t) => t.id !== tech.id && t.prerequisites.includes(tech.id));
+  const inSituations = isSituationPosition(tech.id);
+  const pairedSituation = inSituations ? getPairedSituation(tech.id) : null;
 
   const share = async () => {
     const url = typeof window !== "undefined" ? window.location.href : "";
@@ -336,6 +374,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
           icon={<Clock3 className="h-4 w-4" />}
           title="Когда применять"
           html={content.when}
+          techId={tech.id}
         />
       )}
 
@@ -386,9 +425,41 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
         <>
           <MechanismSection html={content.mechanics} techId={tech.id} />
           <InsightSection html={content.keyPoints} techId={tech.id} />
-          <WarningSection html={content.mistakes} />
-          <PracticeSection html={content.drills} />
+          <WarningSection html={content.mistakes} techId={tech.id} />
+          <PracticeSection html={content.drills} techId={tech.id} />
         </>
+      )}
+
+      {/* Защита и контры: если эту технику делают против тебя */}
+      <CounterSection
+        html={content?.counters}
+        counterTechs={counterTechs}
+        techId={tech.id}
+        showSituationsLink={isAttackGroup && (Boolean(content?.counters) || counterTechs.length > 0)}
+      />
+
+      {/* Для позиций — быстрый переход в «Что если» */}
+      {inSituations && (
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/situations"
+            search={{ s: tech.id }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-medium text-primary transition hover:bg-muted"
+          >
+            Что делать из этой позиции
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+          {pairedSituation && (
+            <Link
+              to="/situations"
+              search={{ s: pairedSituation.id }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-2 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+            >
+              Сторона соперника: {pairedSituation.verb === "Под" ? "снизу" : pairedSituation.verb.toLowerCase()}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          )}
+        </div>
       )}
 
       {/* 3 понятных списка связей вместо 6 пересекающихся */}

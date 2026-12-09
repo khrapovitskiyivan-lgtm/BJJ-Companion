@@ -233,8 +233,8 @@ function WorkoutGenerator({
       {source === "diary" && (
         <p className="px-1 text-xs text-muted-foreground">
           {entries.length === 0
-            ? "Дневник пуст — план соберётся по профилю. Отмечайте тренировки, и он станет точнее."
-            : `Учтём ${entries.length} ${entries.length === 1 ? "запись" : entries.length < 5 ? "записи" : "записей"}: приоритет — техники в процессе и те, что давно не отрабатывали.`}
+            ? "Дневник пуст, план соберётся по профилю. Отмечай тренировки, и подбор станет точнее."
+            : `Учтём ${entries.length} ${entries.length === 1 ? "запись" : entries.length < 5 ? "записи" : "записей"}: в приоритете техники в процессе и те, что давно не отрабатывал.`}
         </p>
       )}
 
@@ -340,7 +340,7 @@ function WorkoutGenerator({
           {workout.drills.length > 0 && (
             <Section
               title="Основная часть"
-              subtitle={`${workout.drills.length} техник · ${workout.mainMinutes} мин`}
+              subtitle={`${workout.drills.length} ${workout.drills.length === 1 ? "техника" : workout.drills.length < 5 ? "техники" : "техник"} · ${workout.mainMinutes} мин`}
               icon={<Sparkles className="h-4 w-4" style={{ color: "var(--color-primary)" }} />}
             >
               <ul className="space-y-2">

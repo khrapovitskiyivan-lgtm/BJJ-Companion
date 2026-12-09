@@ -46,6 +46,7 @@ export interface TechniqueContent {
   drills: string;       // дриллы для отработки
   injuryRisk: string;   // "Низкий" | "Средний (колено)" | "КРИТИЧНО (...)"
   tapWarning: string;   // когда стучать
+  counters?: string;    // буллеты контрдействий «• ...<br>• ...»
 }
 
 export interface Technique {
@@ -71,6 +72,8 @@ export interface Technique {
   setup_from: number[];
   common_setups: number[];
   chain_to: number[];
+  counters?: number[];    // техники-ответы из базы (если это делают против тебя)
+  hasCounters?: boolean;  // есть текст контр или связанные контры (для быстрого фильтра в «Что если»)
   difficulty: number;
   successRate: string;    // "70%" | "N/A"
   energyCost: EnergyCost;

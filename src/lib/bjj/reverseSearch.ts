@@ -7,13 +7,13 @@ import type { Technique } from "./types";
 export type Scenario = "submission" | "takedown" | "sweep" | "pass" | "escape";
 export type Region = "neck" | "arm" | "leg" | "other";
 
-// Классификатор сабмишена по региону атаки. Спец-поля в данных нет - эвристика по
-// имени и тегам (проверено спайком: ~95% сабмишенов классифицируются, остаток - ниша).
+// Классификатор сабмишна по региону атаки. Спец-поля в данных нет - эвристика по
+// имени и тегам.
 export function submissionRegion(t: Technique): Region {
   const s = `${t.nameRu} ${t.nameEn} ${t.label} ${t.tags.join(" ")}`.toLowerCase();
-  if (/пятк|heel|колен|kneebar|голеност|ankle|аши|калф|икронож|тохолд|toe|банан|бостон краб|ахиллес|эстима|электрическ|leg ?lock|ножн/.test(s)) return "leg";
-  if (/рычаг локтя|armbar|кимура|kimura|американ|americana|омоплат|omoplata|запяст|вристлок|ристлок|wristlock|бицепс|bicep|бейби арм|локтя|ude/.test(s)) return "arm";
-  if (/удуш|чок|чоук|choke|треугол|triangle|гильотин|guillotin|петля|loop|анаконд|anaconda|дарс|д'арс|darce|галстук|necktie|эзекил|иезекил|ezekiel|брабо|brabo|солья|solja|распят|crucifix|крестов|collar|коллар|clock|часов|бейсбол|baseball|гогоплата|gogoplata|фон флю|von flue|gift|гифт|bow|лук|север-юг|north.?south|rnc|сзади|arm.?triangle|арм-треуг/.test(s)) return "neck";
+  if (/пятк|heel|хилхук|колен|kneebar|голеност|ankle|аши|калф|икронож|тохолд|замок стоп|toe|банан|бостонск|бостон краб|ахилл|эстима|электрическ|leg ?lock|леглок|ножн/.test(s)) return "leg";
+  if (/рычаг локтя|armbar|кимура|kimura|американ|americana|омоплат|omoplata|моноплат|monoplata|тарикоплат|tarikoplata|чоибар|choi ?bar|кэттл мутилейшн|cattle mutilation|запяст|вристлок|ристлок|wristlock|бицепс|bicep|бейби арм|локтя|ude/.test(s)) return "arm";
+  if (/удуш|чок|чоук|choke|треугол|triangle|гильотин|guillotin|петля|loop|анаконд|anaconda|дарс|д'арс|darce|галстук|necktie|эзекил|иезекил|ezekiel|брабо|brabo|солья|solja|распят|crucifix|крестов|collar|коллар|ворот|лапел|clock|часов|бейсбол|baseball|гогоплата|gogoplata|вон флю|фон флю|von flue|gift|гифт|bow|лук|север-юг|north.?south|rnc|сзади|arm.?triangle|арм-треуг/.test(s)) return "neck";
   return "other";
 }
 

@@ -206,7 +206,7 @@ export function themeReason(input: {
   if (recentDiaryIds(entries, RECENT_DAYS, input.today).has(anchor.id)) return "Свежее с тренировки";
   for (const c of topCatchers(entries, 3)) {
     if (anchor.setup_from.includes(c.id)) {
-      const name = byId.get(c.id)?.nameRu ?? "сабмишена";
+      const name = byId.get(c.id)?.nameRu ?? "сабмишна";
       return `Закрывает твою дыру: ${name}`;
     }
   }

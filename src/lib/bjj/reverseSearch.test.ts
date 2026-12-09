@@ -19,15 +19,19 @@ describe("submissionRegion", () => {
     expect(submissionRegion(t(2, { nameRu: "Треугольник из гарда" }))).toBe("neck");
     expect(submissionRegion(t(3, { nameRu: "Гильотина из гарда" }))).toBe("neck");
   });
-  it("рука: рычаги локтя/кимуры", () => {
+  it("рука: рычаги локтя/кимуры/чоибар/моноплата", () => {
     expect(submissionRegion(t(4, { nameRu: "Рычаг локтя из гарда" }))).toBe("arm");
     expect(submissionRegion(t(5, { nameRu: "Кимура из гарда" }))).toBe("arm");
     expect(submissionRegion(t(6, { nameRu: "Рычаг запястья", nameEn: "Wristlock" }))).toBe("arm");
+    expect(submissionRegion(t(10, { nameRu: "Чоибар" }))).toBe("arm");
+    expect(submissionRegion(t(11, { nameRu: "Моноплата" }))).toBe("arm");
   });
-  it("нога: ножные замки", () => {
+  it("нога: ножные замки и ахилл", () => {
     expect(submissionRegion(t(7, { nameRu: "Скручивание пятки", nameEn: "Heel Hook" }))).toBe("leg");
     expect(submissionRegion(t(8, { nameRu: "Рычаг колена", nameEn: "Kneebar" }))).toBe("leg");
     expect(submissionRegion(t(9, { nameRu: "Прямой рычаг голеностопа" }))).toBe("leg");
+    expect(submissionRegion(t(12, { nameRu: "Ахилл" }))).toBe("leg");
+    expect(submissionRegion(t(13, { nameRu: "Бостонский краб" }))).toBe("leg");
   });
 });
 

@@ -104,6 +104,8 @@ const techniques = recs.map((r) => {
     setup_from: ids(r.setup_from),
     common_setups: ids(r.common_setups),
     chain_to: ids(r.chain_to),
+    counters: ids(r.counter_ids),
+    hasCounters: Boolean(r.ru_counters) || ids(r.counter_ids).length > 0 || undefined,
     difficulty: parseInt(r.difficulty, 10) || 1,
     successRate: r.success_rate,
     energyCost: r.energy_cost,
@@ -123,6 +125,7 @@ const techniques = recs.map((r) => {
         drills: r.drills,
         injuryRisk: r.injury_risk,
         tapWarning: r.tap_warning,
+        counters: r.ru_counters || undefined,
       },
     },
     // Монетизация (заполняется позже): videoUrl, isPremium
@@ -163,10 +166,13 @@ for (const t of techniques) {
   if (!SUCCESS_RATE_RE.test(t.successRate))
     errs.push(`id ${t.id}: некорректный successRate «${t.successRate}»`);
   if (!t.gi && !t.noGi) errs.push(`id ${t.id}: одновременно gi=false и noGi=false`);
-  for (const col of ['prerequisites', 'setup_from', 'common_setups', 'chain_to']) {
+  for (const col of ['prerequisites', 'setup_from', 'common_setups', 'chain_to', 'counters']) {
+    const colSeen = new Set();
     for (const ref of t[col]) {
       if (!validIds.has(ref)) errs.push(`id ${t.id} ${col}: битая ссылка ${ref}`);
       if (ref === t.id) errs.push(`id ${t.id} ${col}: самоссылка`);
+      if (col === 'counters' && colSeen.has(ref)) errs.push(`id ${t.id} counters: дубль ${ref}`);
+      colSeen.add(ref);
     }
   }
   for (const f of ['concept', 'mechanics', 'keyPoints', 'when', 'mistakes']) {
@@ -244,6 +250,19 @@ for (const t of techniques) {
   }
   // «откуда» без обратной ссылки «дальше» — только счётчик (полная симметрия раздула бы карту)
   for (const s of t.setup_from) if (!byId.get(s)?.chain_to.includes(t.id)) asym++;
+  // проверка согласованности counters
+  for (const cid of t.counters) {
+    if (t.chain_to.includes(cid)) {
+      warns.push(`id ${t.id}: контра ${cid} одновременно есть в chain_to`);
+    }
+    const ct = byId.get(cid);
+    if (ct && !t.gi && !ct.noGi) {
+      warns.push(`id ${t.id} (только no-gi): контра ${cid} только в ги`);
+    }
+    if (ct && !t.noGi && !ct.gi) {
+      warns.push(`id ${t.id} (только ги): контра ${cid} только в no-gi`);
+    }
+  }
 }
 
 // Видео канала: проверка ссылок на техники до вывода об успехе валидации
