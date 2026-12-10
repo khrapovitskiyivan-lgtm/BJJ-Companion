@@ -3,7 +3,7 @@ import { TECHNIQUES, TECH_BY_ID } from "../../../lib/bjj/data";
 import { buildOverviewPhases, collectZones } from "./flowLayout";
 
 describe("flowLayout (native vertical atlas)", () => {
-  it("collectZones не допускает дублей техник между зонами ни для одной из 346 карточек", () => {
+  it("collectZones не допускает дублей техник между зонами ни для одной из 358 карточек", () => {
     for (const tech of TECHNIQUES) {
       const z = collectZones(tech);
       const all = [...z.up, ...z.down, ...z.subs, ...z.counters, ...z.alts].map((t) => t.id);
