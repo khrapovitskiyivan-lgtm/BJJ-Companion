@@ -13,7 +13,7 @@ export const SITUATION_BLOCKS: SituationPos[][] = [
     { name: "Спайдер гард", play: { id: 7, verb: "Играю" }, vs: { id: 444, verb: "Прохожу" } },
     { name: "Лассо-гард", play: { id: 364, verb: "Играю" }, vs: { id: 705, verb: "Прохожу" } },
     { name: "Сидячий / открытый гард", play: { id: 707, verb: "Играю" }, vs: { id: 703, verb: "Прохожу" } },
-    { name: "Халф-баттерфляй", play: { id: 708, verb: "Играю" } },
+    { name: "Халф-батерфляй", play: { id: 708, verb: "Играю" } },
     { name: "Де ла Рива", play: { id: 8, verb: "Играю" }, vs: { id: 445, verb: "Прохожу" } },
     { name: "Обратный Де ла Рива", play: { id: 9, verb: "Играю" }, vs: { id: 666, verb: "Прохожу" } },
     { name: "X-гард", play: { id: 10, verb: "Играю" }, vs: { id: 667, verb: "Прохожу" } },
@@ -47,7 +47,7 @@ export const SITUATION_BLOCKS: SituationPos[][] = [
     { name: "Черепаха", play: { id: 19, verb: "Атакую" }, vs: { id: 20, verb: "Защита" } },
     { name: "Треугольник на корпус", play: { id: 632, verb: "Держу" }, vs: { id: 679, verb: "Защита" } },
     { name: "Фронт-хедлок", play: { id: 610, verb: "Держу" }, vs: { id: 680, verb: "Защита" } },
-    { name: "Позиция Трак", play: { id: 714, verb: "Атакую" } },
+    { name: "Трак", play: { id: 714, verb: "Атакую" } },
     { name: "Краб-райд", play: { id: 715, verb: "Атакую" } },
   ],
   // Ножные позиции
