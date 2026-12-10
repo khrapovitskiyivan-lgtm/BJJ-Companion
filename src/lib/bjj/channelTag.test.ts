@@ -60,8 +60,8 @@ describe("строка со ссылками на карточки", () => {
     expect(line.slice(links[0].offset, links[0].offset + links[0].length)).toBe(TECH_BY_ID[90].title.split(" (")[0]);
     expect(links[1].url).toBe("https://t.me/companionminiapp_bot?startapp=t703");
   });
-  it("без техник: ссылка на бота", () => {
-    expect(buildAppLine([], TECH_BY_ID).links[0].url).toBe("https://t.me/companionminiapp_bot");
+  it("без техник: ссылка на Mini App", () => {
+    expect(buildAppLine([], TECH_BY_ID).links[0].url).toBe("https://t.me/companionminiapp_bot?startapp=home");
   });
   it("снимает новую и старую строку, остальной текст не трогает", () => {
     const body = "Проход\n\n#нислайс";

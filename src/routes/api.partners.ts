@@ -8,8 +8,36 @@ import { validateInitData } from "@/lib/tgValidate";
 
 interface PartnersBody {
   initData?: string;
-  action?: "publish" | "accept" | "list" | "remove";
+  action?: "publish" | "accept" | "list" | "remove" | "nudge";
   payload?: Record<string, unknown>;
+}
+
+const APP_URL = "https://bjj-companionkhr.vercel.app";
+const NUDGE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const nudgeSentAt = new Map<string, number>();
+
+async function sendPartnerMsg(
+  token: string,
+  chatId: number,
+  text: string,
+  btnLabel: string,
+  path: string,
+): Promise<boolean> {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        reply_markup: { inline_keyboard: [[{ text: btnLabel, web_app: { url: APP_URL + path } }]] },
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+    return r.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function callRpc(fn: string, body: Record<string, unknown>): Promise<unknown> {
@@ -98,11 +126,63 @@ export const Route = createFileRoute("/api/partners")({
             return Response.json({ code });
           }
           case "accept": {
+            const ref = (p.ref as string) ?? "";
             const status = await callRpc("bjj_partner_accept", {
               p_tg: tg,
-              p_ref: (p.ref as string) ?? "",
+              p_ref: ref,
             });
+            // Уведомляем пригласившего через бота о новом партнёре
+            if (status === "ok" && ref) {
+              const inviterRes = await fetch(
+                `${supaUrl}/rest/v1/bjj_partner_profiles?invite_code=eq.${encodeURIComponent(ref)}&select=tg_user_id`,
+                {
+                  headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
+                  signal: AbortSignal.timeout(4000),
+                },
+              ).catch(() => null);
+              const rows = inviterRes?.ok
+                ? ((await inviterRes.json().catch(() => [])) as { tg_user_id?: number }[])
+                : [];
+              const inviterId = rows[0]?.tg_user_id;
+              if (inviterId && inviterId !== tg) {
+                const who = displayName(user) || "Твой друг";
+                await sendPartnerMsg(
+                  token,
+                  inviterId,
+                  `${who} принял твоё приглашение в партнёры в BJJ Companion! Теперь вы видите недельный статус друг друга.`,
+                  "Открыть «Моя игра»",
+                  "/progress",
+                );
+              }
+            }
             return Response.json({ status });
+          }
+          case "nudge": {
+            const other = num(p.other, 1, Number.MAX_SAFE_INTEGER);
+            if (!other || other === tg) return Response.json({ ok: false, reason: "bad_target" });
+            // Проверяем, что адресат действительно в списке партнёров отправителя
+            const partners = (await callRpc("bjj_partner_list", { p_tg: tg })) as
+              | { tg_user_id: number; paused?: boolean }[]
+              | null;
+            const target = (partners ?? []).find((x) => x.tg_user_id === other);
+            if (!target) return Response.json({ ok: false, reason: "not_partner" });
+            if (target.paused) return Response.json({ ok: false, reason: "paused" });
+
+            const key = `${tg}->${other}`;
+            const prev = nudgeSentAt.get(key) ?? 0;
+            if (Date.now() - prev < NUDGE_TTL_MS) {
+              return Response.json({ ok: false, reason: "cooldown" });
+            }
+            const who = displayName(user) || "Твой партнёр по залу";
+            const ok = await sendPartnerMsg(
+              token,
+              other,
+              `${who} зовёт тебя на ковёр! Открой план недели и не теряй серию.`,
+              "Открыть дневник",
+              "/diary?add=true",
+            );
+            if (ok) nudgeSentAt.set(key, Date.now());
+            return Response.json({ ok });
           }
           case "list": {
             const partners = await callRpc("bjj_partner_list", { p_tg: tg });

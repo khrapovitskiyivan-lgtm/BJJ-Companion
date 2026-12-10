@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { TechniqueCard } from "@/components/bjj/TechniqueCard";
 import { useProgress } from "@/lib/bjj/store";
 import { BackButton, Button, Chip } from "@/components/bjj/ui";
@@ -9,7 +9,7 @@ import { useRunner } from "@/lib/bjj/useRunner";
 import type { RunSection } from "@/lib/bjj/runner";
 import { TECH_BY_ID } from "@/lib/bjj/data";
 import type { Technique } from "@/lib/bjj/types";
-import { Play, Pause, ArrowRight, RotateCcw } from "lucide-react";
+import { Play, Pause, ArrowRight, RotateCcw, NotebookPen } from "lucide-react";
 
 // Сценарии позиционных спаррингов с таймером.
 type ScenarioCategory = "guard" | "passing" | "control" | "defense" | "standup_legs";
@@ -225,6 +225,7 @@ let runnerCache: { id: string; left: number; duration: number } | null = null;
 const SCENARIO_MINUTES = [3, 5];
 
 function ScenarioRunner({ scenario, onExit }: { scenario: Scenario; onExit: () => void }) {
+  const navigate = useNavigate();
   const cached = runnerCache?.id === scenario.id ? runnerCache : null;
   const [duration, setDuration] = useState(cached?.duration ?? scenario.duration);
   // Один «раздел» на весь раунд: сигналы и настенные часы даёт общий useRunner
@@ -295,6 +296,21 @@ function ScenarioRunner({ scenario, onExit }: { scenario: Scenario; onExit: () =
             Сброс
           </Button>
         </div>
+        {left === 0 && (
+          <div className="mt-3 flex justify-center">
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                const ids = [...scenario.startPositions, ...scenario.goalPositions].join(",");
+                void navigate({ to: "/diary", search: { add: true, techs: ids || undefined } });
+              }}
+            >
+              <NotebookPen className="h-4 w-4" />
+              Записать тренировку в дневник
+            </Button>
+          </div>
+        )}
       </div>
 
       {starts.length > 0 && (

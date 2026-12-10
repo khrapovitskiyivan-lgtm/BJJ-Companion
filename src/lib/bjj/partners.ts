@@ -130,6 +130,34 @@ export async function removePartner(other: number): Promise<boolean> {
   return !!res?.ok;
 }
 
+const NUDGE_KEY = "bjj.partnerNudge.v1";
+const NUDGE_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function canNudgePartner(other: number): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const map = JSON.parse(localStorage.getItem(NUDGE_KEY) || "{}") as Record<string, number>;
+    return Date.now() - (map[String(other)] ?? 0) >= NUDGE_COOLDOWN_MS;
+  } catch {
+    return true;
+  }
+}
+
+// Мягко позвать партнёра на ковёр через бота (не чаще раза в неделю)
+export async function nudgePartner(other: number): Promise<boolean> {
+  const res = await post<{ ok: boolean }>("nudge", { other });
+  if (res?.ok && typeof window !== "undefined") {
+    try {
+      const map = JSON.parse(localStorage.getItem(NUDGE_KEY) || "{}") as Record<string, number>;
+      map[String(other)] = Date.now();
+      localStorage.setItem(NUDGE_KEY, JSON.stringify(map));
+    } catch {
+      /* ignore */
+    }
+  }
+  return !!res?.ok;
+}
+
 // Общий invite-флоу: публикует профиль, помечает участие, открывает шторку выбора
 // чата с личной ссылкой-кодом. Используют кнопка «Пригласить» и холодный старт.
 export async function sharePartnerInvite(input: PublishInput): Promise<string | null> {

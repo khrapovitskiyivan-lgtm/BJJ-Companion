@@ -139,7 +139,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   useEffect(() => {
     if (!hydrated || !profile.onboardingDone) return;
     reportTgPlan(profile.frequency, entries, profile.trainingDays, profile.pauses);
-  }, [hydrated, profile.onboardingDone, profile.frequency, profile.trainingDays, entries]);
+  }, [hydrated, profile.onboardingDone, profile.frequency, profile.trainingDays, profile.pauses, entries]);
 
   // Свежесть публичного профиля партнёра (гейт/дедуп внутри). Здесь, а не в
   // PartnersBlock: AppShell смонтирован всегда и видит свежий дневник на навигации.

@@ -155,7 +155,7 @@ export function buildAppLine(ids: number[], techById: Record<number, Technique>)
   const techs = [...new Set(ids)].map((id) => techById[id]).filter(Boolean).slice(0, 3);
   const items = techs.length
     ? techs.map((t) => ({ name: t.title.split(" (")[0], url: `${BOT_URL}?startapp=t${t.id}` }))
-    : [{ name: "BJJ Companion", url: BOT_URL }];
+    : [{ name: "BJJ Companion", url: `${BOT_URL}?startapp=home` }];
   let line = APP_LINE_PREFIX;
   const links: AppLine["links"] = [];
   items.forEach((it, i) => {

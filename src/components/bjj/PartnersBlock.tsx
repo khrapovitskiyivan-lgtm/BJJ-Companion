@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Users, UserPlus, Flame, ChevronDown, Trash2, Check } from "lucide-react";
+import { Users, UserPlus, Flame, ChevronDown, Trash2, Check, Bell } from "lucide-react";
 import { getDeviceId, hasConsent, useDiary, useProfile, useProgress, useReviewed } from "@/lib/bjj/store";
 import { isTelegram, getStartParam, haptic, hapticSuccess } from "@/lib/telegram";
 import {
@@ -7,6 +7,8 @@ import {
   publishProfile,
   acceptPartner,
   removePartner,
+  nudgePartner,
+  canNudgePartner,
   markPartnersJoined,
   getPendingInvite,
   clearPendingInvite,
@@ -147,6 +149,9 @@ function PartnerDetail({
   onClose: () => void;
   onRemove: () => void;
 }) {
+  const [nudgeState, setNudgeState] = useState<"idle" | "sending" | "sent">(() =>
+    canNudgePartner(p.tg_user_id) ? "idle" : "sent",
+  );
   const name = p.name || "Партнёр";
   const met = p.quota != null && p.week_done >= p.quota;
   return (
@@ -234,10 +239,28 @@ function PartnerDetail({
         </div>
       </div>
 
-      <Button variant="danger" size="sm" onClick={onRemove}>
-        <Trash2 className="h-3.5 w-3.5" />
-        Удалить из партнёров
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {!p.paused && (
+          <Button
+            variant="soft"
+            size="sm"
+            disabled={nudgeState !== "idle"}
+            onClick={async () => {
+              setNudgeState("sending");
+              haptic("light");
+              const ok = await nudgePartner(p.tg_user_id);
+              setNudgeState(ok ? "sent" : "idle");
+            }}
+          >
+            <Bell className="h-3.5 w-3.5" />
+            {nudgeState === "sent" ? "Позвал на ковёр" : nudgeState === "sending" ? "Отправляю..." : "Позвать на ковёр"}
+          </Button>
+        )}
+        <Button variant="danger" size="sm" onClick={onRemove}>
+          <Trash2 className="h-3.5 w-3.5" />
+          Удалить из партнёров
+        </Button>
+      </div>
     </Sheet>
   );
 }
