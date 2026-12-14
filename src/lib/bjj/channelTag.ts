@@ -82,7 +82,8 @@ export function buildChannelIndex(techniques: Technique[]): ChannelIndex {
   const rawPhrases: ChannelIndex["phrases"] = [];
   const singleStemOwners = new Map<string, Set<number>>();
   for (const t of techniques) {
-    const names = new Set([t.nameRu, t.nameEn, t.label.split(" - ")[0], ...(t.aliases ?? [])]);
+    const bareRu = t.nameRu.replace(/^(Играешь|Держишь)\s+/i, "").trim();
+    const names = new Set([t.nameRu, bareRu, t.nameEn, t.label.split(" - ")[0], ...(t.aliases ?? [])]);
     for (const n of names) {
       const toks = norm(n ?? "");
       if (!toks.length) continue;

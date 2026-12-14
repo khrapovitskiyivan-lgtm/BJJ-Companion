@@ -43,6 +43,10 @@ describe("matchCaption", () => {
     expect(matchCaption("Забираем спину и делаем rnc", idx).ids).toContain(42);
     expect(matchCaption("Выход в slx из открытого гарда", idx).ids).toContain(300);
   });
+  it("распознаёт базовые позиции без префикса Играешь/Держишь (Халф гард, X-гард)", () => {
+    expect(matchCaption("Халф гард от тренера по итогам семинара", idx).ids).toContain(3);
+    expect(matchCaption("Вход в X-гард через шин-ту-шин", idx).ids).toContain(10);
+  });
 });
 
 describe("missingTags", () => {
