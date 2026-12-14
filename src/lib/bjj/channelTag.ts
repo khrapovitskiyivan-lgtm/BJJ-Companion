@@ -50,10 +50,37 @@ export function techniqueTag(t: Pick<Technique, "label">): string {
 }
 
 const norm = (s: string) =>
-  s.toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
-// грубый стемминг под русские окончания: «омоплату» = «омоплата».
-// Слова до 5 букв не режем, чтобы не склеивать разные термины («ситаут» vs «ситап», «спрол» -> «спро»).
-const stem = (w: string) => (w.length <= 5 ? w : w.slice(0, Math.max(5, w.length - 2)));
+  s
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/\bx(?=[-\s]+[а-я])/g, "х")
+    .replace(/\bk(?=[-\s]+[а-я])/g, "к")
+    .replace(/\bs(?=[-\s]+[а-я])/g, "с")
+    .replace(/[^a-zа-я0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+// Морфологическое снятие русских падежных окончаний (сохраняя англицизмы на согласную вроде ситаут/ситап/спрол)
+const SUF3 = /(ого|его|ому|ему|ыми|ими|ами|ями|ией|ием|иях|иям)$/;
+const SUF2 = /(ом|ем|ам|ям|ах|ях|ой|ей|ый|ий|ое|ее|ую|юю|ые|ие|ов|ев|ия|ии|ию|ья|ье|ью)$/;
+const SUF1 = /[аеиоуыэюяьй]$/;
+const stem = (w: string): string => {
+  if (w.length <= 4 || /[a-z]/.test(w)) return w;
+  if (w.length >= 7) {
+    const m = w.replace(SUF3, "");
+    if (m !== w && m.length >= 4) return m;
+  }
+  if (w.length >= 6) {
+    const m = w.replace(SUF2, "");
+    if (m !== w && m.length >= 4) return m;
+  }
+  if (w.length >= 5) {
+    const m = w.replace(SUF1, "");
+    if (m !== w && m.length >= 4) return m;
+  }
+  return w;
+};
 
 // Явный белый список 3-символьных терминов БЖЖ (точное совпадение по целому токену)
 const SHORT_EXACT = new Set(["длр", "dlr", "rnc", "рнк", "рнц", "упа", "апа", "upa", "slx", "слх", "аши", "411"]);
@@ -79,11 +106,13 @@ export function buildChannelIndex(techniques: Technique[]): ChannelIndex {
     const id = byTag.get(canon);
     if (id !== undefined && !byTag.has(own)) byTag.set(own, id);
   }
-  const rawPhrases: ChannelIndex["phrases"] = [];
+  const rawPhrases: { stems: string[]; id: number }[] = [];
   const singleStemOwners = new Map<string, Set<number>>();
+  const nonSystemOwners = new Map<string, Set<number>>();
   for (const t of techniques) {
     const bareRu = t.nameRu.replace(/^(Играешь|Держишь)\s+/i, "").trim();
-    const names = new Set([t.nameRu, bareRu, t.nameEn, t.label.split(" - ")[0], ...(t.aliases ?? [])]);
+    const passRu = t.nameRu.replace(/^Проходишь\s+/i, "проход ").trim();
+    const names = new Set([t.nameRu, bareRu, passRu, t.nameEn, t.label.split(" - ")[0], ...(t.aliases ?? [])]);
     for (const n of names) {
       const toks = norm(n ?? "");
       if (!toks.length) continue;
@@ -98,15 +127,27 @@ export function buildChannelIndex(techniques: Technique[]): ChannelIndex {
           singleStemOwners.set(stems[0], owners);
         }
         owners.add(t.id);
+        if (t.group !== "system") {
+          let nsOwners = nonSystemOwners.get(stems[0]);
+          if (!nsOwners) {
+            nsOwners = new Set();
+            nonSystemOwners.set(stems[0], nsOwners);
+          }
+          nsOwners.add(t.id);
+        }
       }
       rawPhrases.push({ stems, id: t.id });
     }
   }
   // Однословные алиасы, которые встречаются у 2+ разных техник (напр. «лапель», «слайсер»),
   // исключаем из авто-матчинга канала, чтобы они не уводили посты в случайную первую карточку.
-  const phrases = rawPhrases.filter(
-    (p) => p.stems.length > 1 || (singleStemOwners.get(p.stems[0])?.size ?? 0) === 1,
-  );
+  // Если однословный термин делят обычная техника и «система», оставляем его за обычной.
+  const phrases = rawPhrases.filter((p) => {
+    if (p.stems.length > 1) return true;
+    const ns = nonSystemOwners.get(p.stems[0]);
+    if (ns && ns.size > 0) return ns.size === 1 && ns.has(p.id);
+    return (singleStemOwners.get(p.stems[0])?.size ?? 0) === 1;
+  });
   // длинные фразы первыми: «треугольник из гарда» важнее «треугольник»
   phrases.sort((a, b) => b.stems.length - a.stems.length);
   return { byTag, phrases };

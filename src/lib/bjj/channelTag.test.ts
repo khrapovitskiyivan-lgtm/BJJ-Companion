@@ -47,6 +47,13 @@ describe("matchCaption", () => {
     expect(matchCaption("Халф гард от тренера по итогам семинара", idx).ids).toContain(3);
     expect(matchCaption("Вход в X-гард через шин-ту-шин", idx).ids).toContain(10);
   });
+  it("распознаёт реальные фразы и падежи из постов канала", () => {
+    expect(matchCaption("Проход закрытого гарда", idx).ids).toContain(2);
+    expect(matchCaption("Проход халф гарда", idx).ids).toContain(4);
+    expect(matchCaption("Вариации свипа из халфгарда с захватом лапела", idx).ids).toEqual(expect.arrayContaining([3, 442]));
+    expect(matchCaption("Беримболо из 50/50", idx).ids).toContain(320);
+    expect(matchCaption("Пулл гард и свип трипод", idx).ids).toEqual(expect.arrayContaining([370, 76]));
+  });
 });
 
 describe("missingTags", () => {
