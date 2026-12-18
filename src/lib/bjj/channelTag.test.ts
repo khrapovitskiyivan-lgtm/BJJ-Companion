@@ -53,6 +53,8 @@ describe("matchCaption", () => {
     expect(matchCaption("Вариации свипа из халфгарда с захватом лапела", idx).ids).toEqual(expect.arrayContaining([3, 442]));
     expect(matchCaption("Беримболо из 50/50", idx).ids).toContain(320);
     expect(matchCaption("Пулл гард и свип трипод", idx).ids).toEqual(expect.arrayContaining([370, 76]));
+    expect(matchCaption("Кросс чоук и защита", idx).ids).toContain(35);
+    expect(matchCaption("Кросс чок из маунта", idx).ids).toContain(38);
   });
 });
 

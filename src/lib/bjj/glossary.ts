@@ -116,7 +116,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   { term: "Вон Флю", en: "Von Flue Choke", category: "attacks", aliases: ["фон флю"], definition: "Удушение плечом из сайд контроля против соперника, который не отпускает твою голову в гильотине." },
   { term: "Удушение со спины", en: "Rear Naked Choke", category: "attacks", aliases: ["рнц", "rnc", "удушение сзади"], definition: "Удушение со спины предплечьем без захвата за ги. Самый надёжный финиш в BJJ." },
   { term: "Лук и стрела", en: "Bow and Arrow Choke", category: "attacks", definition: "Мощное удушение со спины в ги: одной рукой тянешь ворот, другой прихватываешь штанину или ногу соперника." },
-  { term: "Крестовое удушение", en: "Cross Collar Choke", category: "attacks", aliases: ["кросс коллар"], definition: "Удушение за ворот ги накрест. Работает только в ги." },
+  { term: "Крестовое удушение", en: "Cross Collar Choke", category: "attacks", aliases: ["кросс коллар", "кросс чоук", "кросс чок", "перекрёстное удушение"], definition: "Удушение за ворот ги накрест. Работает только в ги." },
   { term: "Дарс", en: "D'Arce", category: "attacks", aliases: ["д'арс", "брабо"], definition: "Удушение рукой, продетой под подмышку, с замыканием вокруг шеи. Идёт из фронт-хедлока и халф гарда." },
   { term: "Анаконда", en: "Anaconda", category: "attacks", definition: "Удушение спереди через подмышку с роллом. Родственник дарса, но рука заходит с другой стороны." },
   { term: "Леглок", en: "Leg Lock", category: "attacks", aliases: ["лег-лок", "болевой на ногу"], definition: "Общее название болевых приёмов на ноги: ахилл, рычаг колена, замок стопы и хилхук." },
