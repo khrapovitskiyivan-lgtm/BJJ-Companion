@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
-import { decide, type TgChatRow } from "@/lib/bjj/tgRemind";
+import { CATALOG_MIN_TECHS, canSendCatalogVideo, decide, type TgChatRow } from "@/lib/bjj/tgRemind";
 import { TECH_BY_ID } from "@/lib/bjj/data";
 import type { DiaryEntry, ProgressStatus } from "@/lib/bjj/types";
 
@@ -153,50 +153,118 @@ export const Route = createFileRoute("/api/tg-cron")({
           if (page.length < PAGE_SIZE) break;
         }
 
-        // Предварительно отбираем тех, кому реально нужно писать сегодня
+        // Предварительно отбираем дневниковые напоминания и потенциальных каталогизаторов (без last_entry)
         const pending = rows
           .map((row) => ({ row, decision: decide(row, todayIso, dow, mondayIso) }))
           .filter((x) => x.decision.kind !== "none");
+
+        const catalogCandidates = rows.filter(
+          (row) => !row.last_entry && canSendCatalogVideo(row, CATALOG_MIN_TECHS, todayIso),
+        );
 
         // 2) Свежие посты канала @myownbjj за последние 7 дней + персональные состояния из bjj_tg_state
         const freshTechIds = new Set<number>();
         const stateByTg = new Map<number, TgStateSlim>();
 
-        if (pending.length > 0) {
-          const [postsRes, statesRes] = await Promise.all([
+        const neededTgIds = Array.from(
+          new Set([
+            ...pending.map((p) => p.row.tg_user_id),
+            ...catalogCandidates.map((r) => r.tg_user_id),
+          ]),
+        );
+
+        if (neededTgIds.length > 0) {
+          const chunks: number[][] = [];
+          for (let i = 0; i < neededTgIds.length; i += 150) {
+            chunks.push(neededTgIds.slice(i, i + 150));
+          }
+          const [postsRes, ...stateChunks] = await Promise.all([
             fetch(
               `${supaUrl}/rest/v1/bjj_channel_posts?posted_at=gte.${encodeURIComponent(d7)}&has_video=eq.true&select=message_id,techniques,posted_at&order=posted_at.desc&limit=30`,
               { headers: supaHeaders, signal: AbortSignal.timeout(5000) },
             )
               .then((r) => (r.ok ? r.json() : []))
               .catch(() => []) as Promise<FreshChannelPost[]>,
-            fetch(
-              `${supaUrl}/rest/v1/bjj_tg_state?tg_user_id=in.(${pending.map((p) => p.row.tg_user_id).join(",")})&select=tg_user_id,diary_data,progress_data,favorites_data`,
-              { headers: supaHeaders, signal: AbortSignal.timeout(5000) },
-            )
-              .then((r) => (r.ok ? r.json() : []))
-              .catch(() => []) as Promise<TgStateSlim[]>,
+            ...chunks.map(
+              (ids) =>
+                fetch(
+                  `${supaUrl}/rest/v1/bjj_tg_state?tg_user_id=in.(${ids.join(",")})&select=tg_user_id,diary_data,progress_data,favorites_data`,
+                  { headers: supaHeaders, signal: AbortSignal.timeout(5000) },
+                )
+                  .then((r) => (r.ok ? r.json() : []))
+                  .catch(() => []) as Promise<TgStateSlim[]>,
+            ),
           ]);
 
           for (const p of postsRes) {
             for (const tid of p.techniques ?? []) freshTechIds.add(tid);
           }
-          for (const st of statesRes) {
-            stateByTg.set(st.tg_user_id, st);
+          for (const arr of stateChunks) {
+            for (const st of arr) {
+              stateByTg.set(st.tg_user_id, st);
+            }
+          }
+        }
+
+        // Формируем очередь контентных уведомлений для каталогизаторов (только при совпадении со свежим видео)
+        type QueueItem =
+          | { row: TgChatRow; kind: "remind" | "recap" | "soft"; text: string }
+          | { row: TgChatRow; kind: "catalog_video"; text: string; techId: number; techLabel: string };
+
+        const queue: QueueItem[] = pending.flatMap(({ row, decision: d }) =>
+          d.kind === "none" ? [] : [{ row, kind: d.kind, text: d.text }],
+        );
+
+        if (freshTechIds.size > 0) {
+          for (const row of catalogCandidates) {
+            const state = stateByTg.get(row.tg_user_id);
+            const prog = state?.progress_data ?? {};
+            const favs = state?.favorites_data ?? {};
+            const markedEntries = Object.entries(prog).filter(
+              ([id, st]) => (st === "in_progress" || st === "done") && Boolean(TECH_BY_ID[Number(id)]),
+            );
+            if (!canSendCatalogVideo(row, markedEntries.length, todayIso)) continue;
+
+            const inProgIds = markedEntries
+              .filter(([, st]) => st === "in_progress")
+              .map(([id]) => Number(id));
+            const favIds = Object.entries(favs)
+              .filter(([id, v]) => Boolean(v) && Boolean(TECH_BY_ID[Number(id)]))
+              .map(([id]) => Number(id));
+            const doneIds = markedEntries
+              .filter(([, st]) => st === "done")
+              .map(([id]) => Number(id));
+
+            const matchId = [...inProgIds, ...favIds, ...doneIds].find((id) => freshTechIds.has(id));
+            if (matchId === undefined) continue;
+            const t = TECH_BY_ID[matchId];
+            queue.push({
+              row,
+              kind: "catalog_video",
+              techId: t.id,
+              techLabel: t.label,
+              text: `На @myownbjj вышел свежий разбор по технике из твоего списка: «${t.nameRu}».\n\nОтключить уведомления: /mute`,
+            });
           }
         }
 
         let sent = 0;
+        let catalogSent = 0;
         let mutedDead = 0;
         let errors = 0;
 
-        for (const { row, decision: d } of pending) {
-          if (d.kind === "none") continue;
-          const hints = buildPersonalHints(stateByTg.get(row.tg_user_id), freshTechIds, mondayIso, cutoff30Iso);
-          let text = d.text;
+        for (const item of queue) {
+          const { row } = item;
+          let text = item.text;
           let keyboard: InlineBtn[][];
 
-          if (d.kind === "recap") {
+          if (item.kind === "catalog_video") {
+            keyboard = [
+              [{ text: `Открыть: ${item.techLabel}`, web_app: { url: `${APP_URL}/technique/${item.techId}` } }],
+              [{ text: "Был на тренировке (1 тап)", callback_data: "quick_log" }],
+            ];
+          } else if (item.kind === "recap") {
+            const hints = buildPersonalHints(stateByTg.get(row.tg_user_id), freshTechIds, mondayIso, cutoff30Iso);
             const extraLines: string[] = [];
             const row2: InlineBtn[] = [];
 
@@ -223,6 +291,7 @@ export const Route = createFileRoute("/api/tg-cron")({
             keyboard = [[{ text: "Открыть Сегодня", web_app: { url: `${APP_URL}/progress` } }]];
             if (row2.length) keyboard.push(row2);
           } else {
+            const hints = buildPersonalHints(stateByTg.get(row.tg_user_id), freshTechIds, mondayIso, cutoff30Iso);
             // Вечерние напоминания (soft / remind): 1-тап отметка + фокус или свежее видео тренера
             const extraBtn: InlineBtn[] = [];
             if (hints?.freshMatchId && TECH_BY_ID[hints.freshMatchId]) {
@@ -275,8 +344,9 @@ export const Route = createFileRoute("/api/tg-cron")({
 
           if (res?.ok) {
             sent++;
+            if (item.kind === "catalog_video") catalogSent++;
             const patch: Record<string, unknown> = { last_ping: todayIso };
-            if (d.kind === "soft" || d.kind === "remind") {
+            if (item.kind === "soft" || item.kind === "remind") {
               const used = row.soft_ping_week === mondayIso ? row.soft_ping_count : 0;
               patch.soft_ping_week = mondayIso;
               patch.soft_ping_count = used + 1;
@@ -307,7 +377,7 @@ export const Route = createFileRoute("/api/tg-cron")({
           }
         }
 
-        return Response.json({ ok: true, day: todayIso, dow, checked: rows.length, sent, mutedDead, errors });
+        return Response.json({ ok: true, day: todayIso, dow, checked: rows.length, sent, catalogSent, mutedDead, errors });
       },
     },
   },

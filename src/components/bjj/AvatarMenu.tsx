@@ -14,7 +14,7 @@ import {
   type ProgressMap,
 } from "@/lib/bjj/store";
 import { Button, Section, Sheet } from "@/components/bjj/ui";
-import { Cloud, CloudOff, LogIn, LogOut, Info, ChevronRight, Download, Upload, Trash2, AlertTriangle, ShieldCheck, FileText, Heart, RefreshCw } from "lucide-react";
+import { BookA, Cloud, CloudOff, LogIn, LogOut, Info, ChevronRight, Download, Upload, Trash2, AlertTriangle, ShieldCheck, FileText, Heart, RefreshCw } from "lucide-react";
 import { SupportSheet } from "@/components/bjj/Support";
 
 // Настройки и информация: шторка по тапу на значок в шапке.
@@ -348,6 +348,19 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
           </span>
           <ChevronRight className="h-4 w-4 text-muted-foreground" />
         </button>
+
+        {/* Словарь терминов (вынесен из верхних вкладок Техники) */}
+        <Link
+          to="/glossary"
+          onClick={onClose}
+          className="flex items-center justify-between rounded-2xl border border-border bg-card p-4 transition hover:bg-muted"
+        >
+          <span className="flex items-center gap-2 text-sm font-medium">
+            <BookA className="h-4 w-4 text-primary" />
+            Словарь терминов BJJ
+          </span>
+          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+        </Link>
 
         {/* О приложении */}
         <Link

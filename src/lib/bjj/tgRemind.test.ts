@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { weekMonday, weekReport, decide, nextQuickLogWeek, type TgChatRow } from "./tgRemind";
+import {
+  weekMonday,
+  weekReport,
+  decide,
+  nextQuickLogWeek,
+  canSendCatalogVideo,
+  type TgChatRow,
+} from "./tgRemind";
 import type { DiaryEntry } from "./types";
 
 function entry(date: string): DiaryEntry {
@@ -214,5 +221,33 @@ describe("nextQuickLogWeek", () => {
       week_start: "2026-07-13",
       week_done: 2,
     });
+  });
+});
+
+describe("canSendCatalogVideo", () => {
+  const baseCatalog = (patch: Partial<TgChatRow> = {}) =>
+    row({ last_entry: null, last_ping: null, updated_at: "2026-07-10T10:00:00+00:00", ...patch });
+
+  it("разрешает пуш активному каталогизатору с >= 3 техниками и без last_entry", () => {
+    expect(canSendCatalogVideo(baseCatalog(), 5, "2026-07-15")).toBe(true);
+  });
+
+  it("молчит, если отмечено меньше 3 техник", () => {
+    expect(canSendCatalogVideo(baseCatalog(), 2, "2026-07-15")).toBe(false);
+  });
+
+  it("молчит для дневниковых пользователей (их ведёт decide)", () => {
+    expect(canSendCatalogVideo(baseCatalog({ last_entry: "2026-07-10" }), 10, "2026-07-15")).toBe(false);
+  });
+
+  it("соблюдает muted, паузу и кулдаун 10 дней", () => {
+    expect(canSendCatalogVideo(baseCatalog({ muted: true }), 10, "2026-07-15")).toBe(false);
+    expect(canSendCatalogVideo(baseCatalog({ paused_until: "2026-07-20" }), 10, "2026-07-15")).toBe(false);
+    expect(canSendCatalogVideo(baseCatalog({ last_ping: "2026-07-06" }), 10, "2026-07-15")).toBe(false);
+    expect(canSendCatalogVideo(baseCatalog({ last_ping: "2026-07-05" }), 10, "2026-07-15")).toBe(true);
+  });
+
+  it("молчит после 45 дней неактивности", () => {
+    expect(canSendCatalogVideo(baseCatalog({ updated_at: "2026-05-20T10:00:00+00:00" }), 10, "2026-07-15")).toBe(false);
   });
 });

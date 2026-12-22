@@ -179,7 +179,7 @@ function ProgressPage() {
                   ? "Пока нет изученных техник. Отмечайте их в библиотеке."
                   : openList === "in_progress"
                     ? "Пока нет техник в процессе. Отметьте технику «в процессе» — она появится здесь."
-                    : "Пока пусто. Отмечай короной на карточке — они появятся здесь."}
+                    : "Пока пусто. Нажми «Сохранить» на карточке техники - она появится здесь."}
               </p>
             ) : (
               <ul className="space-y-1.5">
@@ -194,8 +194,6 @@ function ProgressPage() {
         )}
 
         <TodayAction insights={insights} />
-
-        <PartnersBlock />
 
         <YourStyle scores={styleScores} doneCount={doneCount} />
 
@@ -254,6 +252,9 @@ function ProgressPage() {
             </>
           )}
         </section>
+
+        {/* Партнёры перенесены вниз: редкая функция не перетягивает внимание от ядра игры */}
+        <PartnersBlock />
       </div>
     </AppShell>
   );

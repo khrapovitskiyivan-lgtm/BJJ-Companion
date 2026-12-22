@@ -142,3 +142,30 @@ export function nextQuickLogWeek(
   }
   return { week_start: mondayIso, week_done: 1 };
 }
+
+export const CATALOG_MIN_TECHS = 3; // мин. отмеченных техник (in_progress/done) для каталогизатора
+export const CATALOG_COOLDOWN_DAYS = 10; // не чаще 1 раза в 10 дней
+export const CATALOG_STALE_DAYS = 45; // после 45 дней неактивности молчим
+
+// Разрешение на редкий контентный пуш по свежему видео @myownbjj для тех,
+// кто отмечает техники в каталоге, но ещё не ведёт дневник (last_entry === null).
+export function canSendCatalogVideo(
+  row: TgChatRow,
+  markedTechCount: number,
+  todayIso: string,
+): boolean {
+  if (row.muted) return false;
+  if (row.paused_until && todayIso <= row.paused_until) return false;
+  if (row.last_entry) return false;
+  if (markedTechCount < CATALOG_MIN_TECHS) return false;
+
+  const todayMs = Date.parse(todayIso);
+  const staleMs = todayMs - Date.parse(row.updated_at);
+  if (Number.isNaN(staleMs) || staleMs > CATALOG_STALE_DAYS * 86_400_000) return false;
+
+  if (row.last_ping) {
+    const gapMs = todayMs - Date.parse(row.last_ping);
+    if (!Number.isNaN(gapMs) && gapMs < CATALOG_COOLDOWN_DAYS * 86_400_000) return false;
+  }
+  return true;
+}

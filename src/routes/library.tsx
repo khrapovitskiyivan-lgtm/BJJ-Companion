@@ -14,7 +14,7 @@ import {
 import type { Belt, Group } from "@/lib/bjj/types";
 import { TechniquesTabs } from "@/components/bjj/TechniquesTabs";
 import { Button, Chip, FilterRow, EmptyState, PageHeader } from "@/components/bjj/ui";
-import { Search, X, RotateCcw, Filter, ArrowLeft, ArrowRight } from "lucide-react";
+import { Search, X, RotateCcw, Filter, ArrowLeft, ArrowRight, Compass } from "lucide-react";
 
 export const Route = createFileRoute("/library")({
   component: LibraryPage,
@@ -192,13 +192,14 @@ function Library() {
       </div>
 
       {/* Обратный поиск + фильтр «Мои заметки» */}
-      <div className="-mt-1 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => setShowReverse(true)}
-          className="text-xs text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-primary/25 bg-primary-soft px-3 py-1.5 text-xs font-medium text-primary transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Не знаешь названия? Найди приём по описанию
+          <Compass className="h-3.5 w-3.5 shrink-0" />
+          Найти приём по описанию
         </button>
         {(notesCount > 0 || onlyNotes) && (
           <Chip

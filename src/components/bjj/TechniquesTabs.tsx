@@ -1,44 +1,41 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { Network, List, HelpCircle, BookA } from "lucide-react";
+import { Compass, Network, List, HelpCircle } from "lucide-react";
 import { useProfile } from "@/lib/bjj/store";
 
-// Переключатель внутри раздела «Техники»: Старт (только белый) · Карта · Список · Что если · Словарь.
-// Ставится отдельной строкой ПОД шапкой раздела (не рядом с заголовком).
+// Переключатель внутри раздела «Техники»: Старт (только белый) · Карта · Список · Что если.
+// Словарь доступен из кликабельных терминов в тексте и из меню настроек.
 export function TechniquesTabs() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { profile, hydrated } = useProfile();
-  // «Старт» — дорожная карта для новичка, видна только на белом поясе.
+  // «Старт» - дорожная карта для новичка, видна только на белом поясе.
   const showStarter = hydrated && profile.belt === "white";
-  // На белом табов пять - иконки убираем, чтобы подписи поместились на узком экране.
-  const withIcons = !showStarter;
   return (
     <div className="flex w-full rounded-full border border-border bg-card p-0.5">
       {showStarter && (
-        <Tab to="/starter" active={pathname.startsWith("/starter")} icon={null} label="Старт" />
+        <Tab
+          to="/starter"
+          active={pathname.startsWith("/starter")}
+          icon={<Compass className="h-3.5 w-3.5 shrink-0" />}
+          label="Старт"
+        />
       )}
       <Tab
         to="/map"
         active={pathname.startsWith("/map")}
-        icon={withIcons ? <Network className="h-3.5 w-3.5" /> : null}
+        icon={<Network className="h-3.5 w-3.5 shrink-0" />}
         label="Карта"
       />
       <Tab
         to="/library"
         active={pathname.startsWith("/library")}
-        icon={withIcons ? <List className="h-3.5 w-3.5" /> : null}
+        icon={<List className="h-3.5 w-3.5 shrink-0" />}
         label="Список"
       />
       <Tab
         to="/situations"
         active={pathname.startsWith("/situations")}
-        icon={withIcons ? <HelpCircle className="h-3.5 w-3.5" /> : null}
+        icon={<HelpCircle className="h-3.5 w-3.5 shrink-0" />}
         label="Что если"
-      />
-      <Tab
-        to="/glossary"
-        active={pathname.startsWith("/glossary")}
-        icon={withIcons ? <BookA className="h-3.5 w-3.5" /> : null}
-        label="Словарь"
       />
     </div>
   );

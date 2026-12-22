@@ -1,8 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { AppShell } from "@/components/bjj/AppShell";
-import { TechniquesTabs } from "@/components/bjj/TechniquesTabs";
-import { Chip, EmptyState, PageHeader, SearchInput } from "@/components/bjj/ui";
+import { BackButton, Chip, EmptyState, PageHeader, SearchInput } from "@/components/bjj/ui";
 import {
   GLOSSARY,
   GLOSSARY_CATEGORY_LABEL,
@@ -29,6 +28,7 @@ function GlossaryPage() {
 
 function Glossary() {
   const { q: initialQuery } = Route.useSearch();
+  const router = useRouter();
   const [query, setQuery] = useState(initialQuery ?? "");
   const [category, setCategory] = useState<GlossaryCategory | "all">("all");
 
@@ -59,8 +59,13 @@ function Glossary() {
 
   return (
     <div className="space-y-3">
+      <BackButton
+        onClick={() => {
+          if (typeof window !== "undefined" && window.history.length > 1) router.history.back();
+          else void router.navigate({ to: "/library" });
+        }}
+      />
       <PageHeader kicker="Справочник" title="Словарь терминов" className="px-1" />
-      <TechniquesTabs />
 
       <p className="px-1 text-xs text-muted-foreground">
         Что говорят на тренировке и что это значит. {GLOSSARY.length} терминов.
