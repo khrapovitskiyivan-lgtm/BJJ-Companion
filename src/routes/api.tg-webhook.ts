@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { handleChannelPost, type TgChannelPost } from "@/lib/channelBot";
 import { TECHNIQUES, TECH_BY_ID } from "@/lib/bjj/data";
 import { buildChannelIndex, matchCaption, type ChannelIndex } from "@/lib/bjj/channelTag";
+import { nextQuickLogWeek } from "@/lib/bjj/tgRemind";
 import type { DiaryEntry, PausePeriod, Technique } from "@/lib/bjj/types";
 
 // Вебхук Telegram-бота:
@@ -246,6 +247,18 @@ async function quickLogTraining(chatId: number): Promise<{ ok: boolean; alreadyL
     const existing = Array.isArray(rows[0]?.diary_data) ? rows[0].diary_data : [];
     const alreadyLogged = existing.some((e) => e.date === today);
 
+    const chatRes = await fetch(
+      `${cfg.url}/rest/v1/bjj_tg_chats?tg_user_id=eq.${chatId}&select=week_done,week_start,device_id`,
+      { headers: cfg.headers, signal: AbortSignal.timeout(5000) },
+    );
+    const chatRows = chatRes.ok
+      ? ((await chatRes.json().catch(() => [])) as {
+          week_done?: number;
+          week_start?: string | null;
+          device_id?: string | null;
+        }[])
+      : [];
+
     if (!alreadyLogged) {
       const entry: DiaryEntry = {
         id: `${today}-bot-${Date.now().toString(36)}`,
@@ -275,21 +288,38 @@ async function quickLogTraining(chatId: number): Promise<{ ok: boolean; alreadyL
         });
       }
 
-      // Обновляем счётчики недели в bjj_tg_chats, чтобы крон не слал повторный пинг
-      const chatRes = await fetch(
-        `${cfg.url}/rest/v1/bjj_tg_chats?tg_user_id=eq.${chatId}&select=week_done,week_start`,
-        { headers: cfg.headers, signal: AbortSignal.timeout(5000) },
-      );
-      const chatRows = chatRes.ok
-        ? ((await chatRes.json().catch(() => [])) as { week_done?: number; week_start?: string }[])
-        : [];
-      const prevDone = chatRows[0]?.week_done ?? 0;
+      // Обновляем week_start и week_done в bjj_tg_chats (UTC-безопасно по понедельнику)
+      const wk = nextQuickLogWeek(chatRows[0]?.week_start, chatRows[0]?.week_done, today);
       await fetch(`${cfg.url}/rest/v1/bjj_tg_chats?tg_user_id=eq.${chatId}`, {
         method: "PATCH",
         headers: { ...cfg.headers, Prefer: "return=minimal" },
-        body: JSON.stringify({ last_entry: today, week_done: prevDone + 1 }),
+        body: JSON.stringify({
+          last_entry: today,
+          week_start: wk.week_start,
+          week_done: wk.week_done,
+          updated_at: new Date().toISOString(),
+        }),
         signal: AbortSignal.timeout(5000),
       });
+    }
+
+    // Анонимное событие 1-тап записи в телеметрию (fire-and-forget)
+    const devId = chatRows[0]?.device_id;
+    if (devId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(devId)) {
+      try {
+        await fetch(`${cfg.url}/rest/v1/rpc/bjj_track`, {
+          method: "POST",
+          headers: cfg.headers,
+          body: JSON.stringify({
+            p_device: devId,
+            p_event: "quick_log_bot",
+            p_detail: alreadyLogged ? "dup" : "ok",
+          }),
+          signal: AbortSignal.timeout(3000),
+        });
+      } catch {
+        // сбой телеметрии не мешает записи тренировки
+      }
     }
     return { ok: true, alreadyLogged };
   } catch (err) {

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, PlayCircle, Send } from "lucide-react";
 import { getTelegram, isTelegram } from "@/lib/telegram";
 import { supabase } from "@/lib/supabase";
+import { track } from "@/lib/bjj/telemetry";
 import { stripAppLine } from "@/lib/bjj/channelTag";
 
 // Видео из Telegram-канала тренера: альбомы с тренировок, где упоминается техника.
@@ -115,7 +116,10 @@ export function ChannelVideos({ techniqueId, fallback }: { techniqueId: number; 
           <li key={a.post}>
             <button
               type="button"
-              onClick={() => openLink(`https://t.me/${data.channel}/${a.post}`)}
+              onClick={() => {
+                track("channel_video_click", String(techniqueId));
+                openLink(`https://t.me/${data.channel}/${a.post}`);
+              }}
               className="flex min-h-11 w-full items-center gap-3 rounded-xl bg-muted/60 px-3 py-2 text-left transition-colors hover:bg-muted"
             >
               <PlayCircle className="h-5 w-5 shrink-0 text-primary" />

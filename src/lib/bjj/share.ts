@@ -31,6 +31,21 @@ export function techniqueFromStartParam(param: string | null): number | null {
   return m ? Number(m[1]) : null;
 }
 
+// Маркер техники, открытой по диплинку (?startapp=t<id>), для телеметрии technique_view.
+let pendingDeepLinkTechId: number | null = null;
+
+export function markDeepLinkTech(id: number): void {
+  pendingDeepLinkTechId = id;
+}
+
+export function consumeDeepLinkTech(id: number): boolean {
+  if (pendingDeepLinkTechId === id) {
+    pendingDeepLinkTechId = null;
+    return true;
+  }
+  return false;
+}
+
 // Текст карточки стиля: топ-архетип + прогресс
 export function buildStyleShare(top: StyleScore, doneCount: number, total: number): string {
   const stat = STAT_META[ARCHETYPE_STATS[top.style].primary].ru;

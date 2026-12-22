@@ -125,3 +125,20 @@ export function decide(row: TgChatRow, todayIso: string, dow: number, mondayIso:
   const text = `На этой неделе ${done} из ${quota}, впереди ещё ${after} ${dayWord(after)}. Если тренировался, отметь в два тапа. Отключить: /mute`;
   return { kind: "remind", text };
 }
+
+// Вычисление актуальной пары (week_start, week_done) для 1-тап отметки из бота:
+// UTC-безопасно по строке YYYY-MM-DD, чтобы новая неделя сбрасывала счётчик до 1.
+export function nextQuickLogWeek(
+  prevWeekStart: string | null | undefined,
+  prevDone: number | null | undefined,
+  todayIso: string,
+): { week_start: string; week_done: number } {
+  const [y, m, d] = todayIso.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+  const mondayIso = dt.toISOString().slice(0, 10);
+  if (prevWeekStart === mondayIso) {
+    return { week_start: mondayIso, week_done: Math.max(0, prevDone ?? 0) + 1 };
+  }
+  return { week_start: mondayIso, week_done: 1 };
+}

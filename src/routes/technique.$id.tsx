@@ -4,6 +4,7 @@ import { AppShell } from "@/components/bjj/AppShell";
 import { TECH_BY_ID, TECHNIQUES, useTechniqueContent } from "@/lib/bjj/data";
 import { BELT_LABEL, GROUP_LABEL } from "@/lib/bjj/constants";
 import { useProgress, useProfile, useReviewed, useFavorites, useDiary } from "@/lib/bjj/store";
+import { consumeDeepLinkTech } from "@/lib/bjj/share";
 import { track } from "@/lib/bjj/telemetry";
 import { effectiveStyleSet } from "@/lib/bjj/workoutCluster";
 import { knownCount, nextStep, cardReason } from "@/lib/bjj/coachCard";
@@ -159,7 +160,12 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
   const prereqKnown = knownCount(tech.prerequisites, progress);
   const setupKnown = knownCount(tech.setup_from, progress);
 
-  // Телеметрия показа тренера (раз в сутки на вид причины)
+  // Телеметрия показа тренера (раз в сутки на вид причины) и просмотра карточки техники
+  useEffect(() => {
+    const fromDl = consumeDeepLinkTech(tech.id);
+    track("technique_view", `${fromDl ? "dl" : "view"}:${tech.id}`, { dailyDedup: true });
+  }, [tech.id]);
+
   useEffect(() => {
     if (personalReady && (reason || step))
       track("coach_shown", reason?.kind ?? "next", { dailyDedup: true });
@@ -306,7 +312,14 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
               type="button"
               onClick={() => {
                 haptic("medium");
+                const next =
+                  status === "not_started"
+                    ? "in_progress"
+                    : status === "in_progress"
+                      ? "done"
+                      : "not_started";
                 cycleStatus(tech.id);
+                track("status_toggle", next);
               }}
               aria-label={`Статус: ${STATUS_LABEL[status]}`}
               className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

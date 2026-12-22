@@ -112,8 +112,9 @@ function Diary() {
     setEditingId(null);
   };
 
-  // Открыть форму для новой записи (чистые поля, дата — сегодня)
-  const startAdd = () => {
+  // Открыть форму для новой записи (чистые поля, дата - сегодня в локальном времени)
+  const startAdd = (source: "btn" | "empty" | "link" = "btn") => {
+    track("diary_form_open", source);
     setEditingId(null);
     setPicked([]);
     setNote("");
@@ -138,7 +139,7 @@ function Diary() {
   // Вход с ?add (и опционально ?techs=1,2 из WorkoutRunner): открыть форму и вычистить параметры
   useEffect(() => {
     if (add) {
-      startAdd();
+      startAdd("link");
       if (techs) {
         const ids = techs
           .split(",")
@@ -342,7 +343,7 @@ function Diary() {
         className="px-1"
         action={
           !adding && (
-            <Button variant="primary" size="md" onClick={startAdd}>
+            <Button variant="primary" size="md" onClick={() => startAdd("btn")}>
               <Plus className="h-4 w-4" />
               Записать
             </Button>
@@ -777,7 +778,7 @@ function Diary() {
           hint="Отмечай каждую тренировку: приложение подскажет, что повторить и куда двигаться."
           action={
             <>
-              <Button variant="primary" size="md" onClick={startAdd}>
+              <Button variant="primary" size="md" onClick={() => startAdd("empty")}>
                 <Plus className="h-4 w-4" />
                 Записать тренировку
               </Button>

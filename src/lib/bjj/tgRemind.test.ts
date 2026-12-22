@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { weekMonday, weekReport, decide, type TgChatRow } from "./tgRemind";
+import { weekMonday, weekReport, decide, nextQuickLogWeek, type TgChatRow } from "./tgRemind";
 import type { DiaryEntry } from "./types";
 
 function entry(date: string): DiaryEntry {
@@ -187,5 +187,32 @@ describe("decide: глушители", () => {
     expect(decide(row({ frequency: null }), "2026-07-15", 3, MONDAY).kind).toBe("none");
     expect(decide(row({ last_ping: "2026-07-15" }), "2026-07-15", 3, MONDAY).kind).toBe("none");
     expect(decide(row({ updated_at: "2026-06-30T10:00:00+00:00" }), "2026-07-15", 3, MONDAY).kind).toBe("none");
+  });
+});
+
+describe("nextQuickLogWeek", () => {
+  it("та же неделя: инкрементирует week_done", () => {
+    expect(nextQuickLogWeek("2026-07-13", 2, "2026-07-15")).toEqual({
+      week_start: "2026-07-13",
+      week_done: 3,
+    });
+  });
+
+  it("новая неделя или пустой week_start: сбрасывает счётчик до 1", () => {
+    expect(nextQuickLogWeek("2026-07-06", 4, "2026-07-13")).toEqual({
+      week_start: "2026-07-13",
+      week_done: 1,
+    });
+    expect(nextQuickLogWeek(null, 3, "2026-07-15")).toEqual({
+      week_start: "2026-07-13",
+      week_done: 1,
+    });
+  });
+
+  it("воскресенье относится к понедельнику своей недели", () => {
+    expect(nextQuickLogWeek("2026-07-13", 1, "2026-07-19")).toEqual({
+      week_start: "2026-07-13",
+      week_done: 2,
+    });
   });
 });

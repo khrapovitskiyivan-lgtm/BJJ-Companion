@@ -28,7 +28,7 @@ import {
 } from "@/lib/bjj/partners";
 import { track } from "@/lib/bjj/telemetry";
 import { TECH_BY_ID } from "@/lib/bjj/data";
-import { techniqueFromStartParam } from "@/lib/bjj/share";
+import { markDeepLinkTech, techniqueFromStartParam } from "@/lib/bjj/share";
 import { initTelegram, haptic, markThemeManual, isTelegram, getStartParam, syncTelegramBackButton } from "@/lib/telegram";
 import { Moon, Sun, Settings } from "lucide-react";
 
@@ -116,6 +116,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
       const id = techniqueFromStartParam(raw);
       if (id !== null && TECH_BY_ID[id]) {
         deepLinkDone = true;
+        markDeepLinkTech(TECH_BY_ID[id].id);
         void navigate({ to: "/technique/$id", params: { id: String(TECH_BY_ID[id].id) } });
         return;
       }

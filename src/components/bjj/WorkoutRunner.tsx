@@ -5,6 +5,7 @@ import { BackButton, Button } from "@/components/bjj/ui";
 import { buildSections, currentDrillIndex, type RunPhase } from "@/lib/bjj/runner";
 import { useRunner } from "@/lib/bjj/useRunner";
 import { unlockAudio } from "@/lib/bjj/sound";
+import { track } from "@/lib/bjj/telemetry";
 import type { Workout } from "@/lib/bjj/types";
 import { Play, Pause, RotateCcw, Flame, Sparkles, Snowflake, CheckCircle2, NotebookPen } from "lucide-react";
 
@@ -43,6 +44,12 @@ export function WorkoutRunner({ workout, onExit }: { workout: Workout; onExit: (
       ? currentDrillIndex(workout.drills.map((d) => d.minutes), section.seconds, phase.left)
       : -1;
 
+  const logToDiary = (kind: "finish_log" | "early_log") => {
+    track("workout_action", kind);
+    const ids = workout.drills.map((d) => d.technique.id).join(",");
+    void navigate({ to: "/diary", search: { add: true, techs: ids || undefined } });
+  };
+
   return (
     <div className="space-y-4">
       <BackButton label="К плану отработки" onClick={onExit} />
@@ -58,10 +65,7 @@ export function WorkoutRunner({ workout, onExit }: { workout: Workout; onExit: (
             <Button
               variant="primary"
               size="sm"
-              onClick={() => {
-                const ids = workout.drills.map((d) => d.technique.id).join(",");
-                void navigate({ to: "/diary", search: { add: true, techs: ids || undefined } });
-              }}
+              onClick={() => logToDiary("finish_log")}
               className="mt-1"
             >
               <NotebookPen className="h-4 w-4" />
@@ -116,6 +120,17 @@ export function WorkoutRunner({ workout, onExit }: { workout: Workout; onExit: (
             Сброс
           </Button>
         </div>
+        {!phase.finished && (
+          <Button
+            variant="soft"
+            size="sm"
+            onClick={() => logToDiary("early_log")}
+            className="mt-3"
+          >
+            <NotebookPen className="h-4 w-4" />
+            Завершить и записать в дневник
+          </Button>
+        )}
       </div>
 
       {/* Содержимое текущего раздела */}

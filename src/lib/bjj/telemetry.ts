@@ -35,7 +35,13 @@ export type TelemetryEvent =
   | "gap_shown"
   | "coach_shown"
   | "struggle_logged"
-  | "starter_open";
+  | "starter_open"
+  | "technique_view"
+  | "status_toggle"
+  | "diary_form_open"
+  | "quick_log_bot"
+  | "workout_action"
+  | "channel_video_click";
 
 const DEDUP_KEY = "bjj.telemetry.v1";
 const DAY = 24 * 60 * 60 * 1000;

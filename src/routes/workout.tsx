@@ -15,9 +15,22 @@ import type {
   Workout,
   WorkoutConfig,
 } from "@/lib/bjj/types";
-import { Button, Chip, FilterRow, PageHeader, SegmentedControl } from "@/components/bjj/ui";
+import { BackButton, Button, buttonClass, Chip, FilterRow, PageHeader } from "@/components/bjj/ui";
 import { WorkoutRunner } from "@/components/bjj/WorkoutRunner";
-import { Flame, Snowflake, Sparkles, Timer, Dumbbell, Swords, NotebookPen, Play, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  Flame,
+  NotebookPen,
+  Play,
+  RefreshCw,
+  SlidersHorizontal,
+  Snowflake,
+  Sparkles,
+  Swords,
+  Timer,
+  UserRound,
+} from "lucide-react";
 
 export const Route = createFileRoute("/workout")({
   component: WorkoutPage,
@@ -71,28 +84,23 @@ function WorkoutPage() {
           className="px-1"
         />
 
-        <SegmentedControl
-          value={tab}
-          onChange={(next) => navigate({ search: next === "scenarios" ? { tab: "scenarios" } : {} })}
-          options={[
-            { value: "generator", label: "Генератор", icon: <Dumbbell className="h-4 w-4" /> },
-            { value: "scenarios", label: "Сценарии", icon: <Swords className="h-4 w-4" /> },
-          ]}
-        />
-
         {tab === "generator" ? (
           <WorkoutGenerator
             running={!!run}
             initialSource={src}
             onRun={() => navigate({ search: { run: true } })}
             onExitRun={() => navigate({ search: {} })}
+            onOpenScenarios={() => navigate({ search: { tab: "scenarios" } })}
           />
         ) : (
-          <Scenarios
-            activeId={s}
-            onSelect={(id) => navigate({ search: { tab: "scenarios", s: id } })}
-            onExit={() => navigate({ search: { tab: "scenarios" } })}
-          />
+          <div className="space-y-4">
+            <BackButton label="К генератору" onClick={() => navigate({ search: {} })} />
+            <Scenarios
+              activeId={s}
+              onSelect={(id) => navigate({ search: { tab: "scenarios", s: id } })}
+              onExit={() => navigate({ search: { tab: "scenarios" } })}
+            />
+          </div>
         )}
       </div>
     </AppShell>
@@ -108,11 +116,13 @@ function WorkoutGenerator({
   initialSource,
   onRun,
   onExitRun,
+  onOpenScenarios,
 }: {
   running: boolean;
   initialSource?: "diary";
   onRun: () => void;
   onExitRun: () => void;
+  onOpenScenarios: () => void;
 }) {
   const { profile, hydrated: profileHydrated } = useProfile();
   const { progress, cycleStatus, hydrated: progressHydrated } = useProgress();
@@ -120,6 +130,7 @@ function WorkoutGenerator({
   const { favorites } = useFavorites();
   // Генерация зависит от всех трёх сторов: ждём полной гидратации
   const hydrated = profileHydrated && progressHydrated && diaryHydrated;
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [config, setConfig] = useState<WorkoutConfig>(
     () =>
@@ -186,109 +197,165 @@ function WorkoutGenerator({
   };
   const handleGenerate = () => setWorkout(generate(config, source));
 
+  const intensityLabel = INTENSITIES.find((i) => i.value === config.intensity)?.label ?? "Средняя";
+  const safetyLabel = SAFETY.find((s) => s.value === config.safety)?.label ?? "Умный";
+  const summaryParts = [
+    source === "diary" ? "По дневнику" : "По профилю",
+    `${config.duration} мин`,
+    intensityLabel,
+    config.focus !== "all" ? GROUP_LABEL[config.focus] : safetyLabel,
+  ];
+  const drillIdsParam = workout?.drills.map((d) => d.technique.id).join(",") || undefined;
+
   return (
-    <div className="space-y-5">
-      {/* Источник — две кнопки отдельно на поле: тап сразу даёт готовый план */}
-      <div className="grid grid-cols-2 gap-2">
-        <SourceTile
-          active={source === "profile"}
-          onClick={() => pickSource("profile")}
-          icon={<UserRound className="h-4 w-4" />}
-          title="По профилю"
-          desc="Пояс, формат и цель"
-        />
-        <SourceTile
-          active={source === "diary"}
-          onClick={() => pickSource("diary")}
-          icon={<NotebookPen className="h-4 w-4" />}
-          title="По дневнику"
-          desc="Что реально тренируешь"
-        />
+    <div className="space-y-4">
+      {/* Компактная плашка настроек: не сдвигает тему и запуск таймера за пределы первого экрана */}
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <button
+          type="button"
+          onClick={() => {
+            const next = !filtersOpen;
+            setFiltersOpen(next);
+            if (next) track("workout_action", "filter_open", { dailyDedup: true });
+          }}
+          aria-expanded={filtersOpen}
+          className="flex min-h-11 w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left transition hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
+          <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">{summaryParts.join(" · ")}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary">
+            Настроить
+            <ChevronDown className={`h-4 w-4 transition-transform ${filtersOpen ? "rotate-180" : ""}`} />
+          </span>
+        </button>
+
+        {filtersOpen && (
+          <div className="space-y-4 border-t border-border p-4">
+            {/* Источник: две кнопки отдельно на поле, тап сразу даёт готовый план */}
+            <div className="grid grid-cols-2 gap-2">
+              <SourceTile
+                active={source === "profile"}
+                onClick={() => pickSource("profile")}
+                icon={<UserRound className="h-4 w-4" />}
+                title="По профилю"
+                desc="Пояс, формат и цель"
+              />
+              <SourceTile
+                active={source === "diary"}
+                onClick={() => pickSource("diary")}
+                icon={<NotebookPen className="h-4 w-4" />}
+                title="По дневнику"
+                desc="Что реально тренируешь"
+              />
+            </div>
+
+            {source === "diary" && (
+              <p className="text-xs text-muted-foreground">
+                {entries.length === 0
+                  ? "Дневник пуст, план соберётся по профилю. Отмечай тренировки, и подбор станет точнее."
+                  : `Учтём ${entries.length} ${entries.length === 1 ? "запись" : entries.length < 5 ? "записи" : "записей"}: в приоритете техники в процессе и те, что давно не отрабатывал.`}
+              </p>
+            )}
+
+            <FilterRow label="Длительность" icon={<Timer className="h-4 w-4" />}>
+              {DURATIONS.map((d) => (
+                <Chip key={d} active={config.duration === d} onClick={() => applyConfig({ duration: d })}>
+                  {d} мин
+                </Chip>
+              ))}
+            </FilterRow>
+
+            <FilterRow label="Интенсивность" icon={<Flame className="h-4 w-4" />}>
+              {INTENSITIES.map((i) => (
+                <Chip
+                  key={i.value}
+                  active={config.intensity === i.value}
+                  onClick={() => applyConfig({ intensity: i.value })}
+                >
+                  {i.label}
+                </Chip>
+              ))}
+            </FilterRow>
+
+            <FilterRow label="Безопасность" icon={<Sparkles className="h-4 w-4" />}>
+              {SAFETY.map((s) => (
+                <Chip
+                  key={s.value}
+                  active={config.safety === s.value}
+                  onClick={() => applyConfig({ safety: s.value })}
+                  title={s.desc}
+                >
+                  {s.label}
+                </Chip>
+              ))}
+            </FilterRow>
+
+            <FilterRow label="Фокус">
+              {FOCUSES.map((g) => (
+                <Chip key={g} active={config.focus === g} onClick={() => applyConfig({ focus: g })}>
+                  {g === "all" ? "Все" : GROUP_LABEL[g]}
+                </Chip>
+              ))}
+            </FilterRow>
+
+            <Button variant="secondary" size="md" fullWidth onClick={handleGenerate}>
+              Обновить подборку
+            </Button>
+          </div>
+        )}
       </div>
-
-      {source === "diary" && (
-        <p className="px-1 text-xs text-muted-foreground">
-          {entries.length === 0
-            ? "Дневник пуст, план соберётся по профилю. Отмечай тренировки, и подбор станет точнее."
-            : `Учтём ${entries.length} ${entries.length === 1 ? "запись" : entries.length < 5 ? "записи" : "записей"}: в приоритете техники в процессе и те, что давно не отрабатывал.`}
-        </p>
-      )}
-
-      <section className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-sm">
-
-        <FilterRow label="Длительность" icon={<Timer className="h-4 w-4" />}>
-          {DURATIONS.map((d) => (
-            <Chip key={d} active={config.duration === d} onClick={() => applyConfig({ duration: d })}>
-              {d} мин
-            </Chip>
-          ))}
-        </FilterRow>
-
-        <FilterRow label="Интенсивность" icon={<Flame className="h-4 w-4" />}>
-          {INTENSITIES.map((i) => (
-            <Chip
-              key={i.value}
-              active={config.intensity === i.value}
-              onClick={() => applyConfig({ intensity: i.value })}
-            >
-              {i.label}
-            </Chip>
-          ))}
-        </FilterRow>
-
-        <FilterRow label="Безопасность" icon={<Sparkles className="h-4 w-4" />}>
-          {SAFETY.map((s) => (
-            <Chip
-              key={s.value}
-              active={config.safety === s.value}
-              onClick={() => applyConfig({ safety: s.value })}
-              title={s.desc}
-            >
-              {s.label}
-            </Chip>
-          ))}
-        </FilterRow>
-
-        <FilterRow label="Фокус">
-          {FOCUSES.map((g) => (
-            <Chip key={g} active={config.focus === g} onClick={() => applyConfig({ focus: g })}>
-              {g === "all" ? "Все" : GROUP_LABEL[g]}
-            </Chip>
-          ))}
-        </FilterRow>
-
-        <Button variant="secondary" size="md" fullWidth onClick={handleGenerate}>
-          Обновить подборку
-        </Button>
-      </section>
 
       {workout && (
         <section className="space-y-4">
           {workout.theme && (
             <div className="rounded-2xl border border-primary/35 bg-primary-soft p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-primary">Тема</p>
-              <p className="mt-0.5 text-base font-semibold">
-                {TECH_BY_ID[workout.theme.anchorId]?.nameRu ?? "Отработка"}
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{workout.theme.reason}</p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-widest text-primary">Тема</p>
+                  <p className="mt-0.5 text-base font-semibold">
+                    {TECH_BY_ID[workout.theme.anchorId]?.nameRu ?? "Отработка"}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">{workout.theme.reason}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleGenerate}
+                  aria-label="Подобрать другую тему"
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/25 bg-card text-primary transition hover:opacity-90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </button>
+              </div>
             </div>
           )}
-          {/* Главное действие экрана — запуск отработки */}
-          <Button
-            variant="primary"
-            size="lg"
-            fullWidth
-            onClick={() => { track("workout_run", source); onRun(); }}
-            className="shadow-sm"
-          >
-            <Play className="h-4 w-4" />
-            Запустить отработку
-          </Button>
-          <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="text-[11px] uppercase tracking-widest text-muted-foreground">
-              План · {workout.totalMinutes} мин
-            </p>
-            <div className="mt-2 grid grid-cols-3 gap-2 text-center text-[11px]">
+
+          {/* Главные действия сразу на первом экране */}
+          <div className="space-y-2">
+            <Button
+              variant="primary"
+              size="lg"
+              fullWidth
+              onClick={() => { track("workout_run", source); onRun(); }}
+              className="shadow-sm"
+            >
+              <Play className="h-4 w-4" />
+              Запустить таймер ({workout.totalMinutes} мин)
+            </Button>
+            <Link
+              to="/diary"
+              search={{ add: true, techs: drillIdsParam }}
+              onClick={() => track("workout_action", "log_plan")}
+              className={buttonClass("soft", "md", "w-full")}
+            >
+              <NotebookPen className="h-4 w-4" />
+              Записать этот план в дневник
+            </Link>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-3.5">
+            <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
               <Stat label="Разминка" value={`${workout.warmupMinutes} мин`} />
               <Stat label="Основа" value={`${workout.mainMinutes} мин`} />
               <Stat label="Заминка" value={`${workout.cooldownMinutes} мин`} />
@@ -299,6 +366,33 @@ function WorkoutGenerator({
             <div className="rounded-xl border border-dashed border-border bg-card p-4 text-sm text-muted-foreground">
               {workout.message}
             </div>
+          )}
+
+          {workout.drills.length > 0 && (
+            <Section
+              title="Основная часть"
+              subtitle={`${workout.drills.length} ${workout.drills.length === 1 ? "техника" : workout.drills.length < 5 ? "техники" : "техник"} · ${workout.mainMinutes} мин`}
+              icon={<Sparkles className="h-4 w-4" style={{ color: "var(--color-primary)" }} />}
+            >
+              <ul className="space-y-2">
+                {workout.drills.map((d) => (
+                  <li key={d.technique.id}>
+                    <Link
+                      to="/technique/$id"
+                      params={{ id: String(d.technique.id) }}
+                      onClick={() => track("workout_action", "tech_open", { dailyDedup: true })}
+                      className="block"
+                    >
+                      <TechniqueCard
+                        technique={d.technique}
+                        status={progress[d.technique.id] ?? "not_started"}
+                        onCycleStatus={cycleStatus}
+                      />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Section>
           )}
 
           <Section
@@ -313,28 +407,6 @@ function WorkoutGenerator({
             </ul>
           </Section>
 
-          {workout.drills.length > 0 && (
-            <Section
-              title="Основная часть"
-              subtitle={`${workout.drills.length} ${workout.drills.length === 1 ? "техника" : workout.drills.length < 5 ? "техники" : "техник"} · ${workout.mainMinutes} мин`}
-              icon={<Sparkles className="h-4 w-4" style={{ color: "var(--color-primary)" }} />}
-            >
-              <ul className="space-y-2">
-                {workout.drills.map((d) => (
-                  <li key={d.technique.id}>
-                    <Link to="/technique/$id" params={{ id: String(d.technique.id) }} className="block">
-                      <TechniqueCard
-                        technique={d.technique}
-                        status={progress[d.technique.id] ?? "not_started"}
-                        onCycleStatus={cycleStatus}
-                      />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
-
           <Section
             title="Заминка"
             subtitle={`${workout.cooldownMinutes} мин`}
@@ -348,6 +420,19 @@ function WorkoutGenerator({
           </Section>
         </section>
       )}
+
+      {/* Тихая ссылка на позиционные сценарии вместо верхнего переключателя */}
+      <button
+        type="button"
+        onClick={onOpenScenarios}
+        className="flex w-full items-center justify-between gap-2 rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-left text-xs font-medium text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="flex items-center gap-2">
+          <Swords className="h-4 w-4" />
+          Позиционные сценарии (для работы в паре)
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0" />
+      </button>
     </div>
   );
 }
