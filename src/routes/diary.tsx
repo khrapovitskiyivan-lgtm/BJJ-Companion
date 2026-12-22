@@ -8,6 +8,7 @@ import { TechniqueChip } from "@/components/bjj/TechniqueCard";
 import { Button, Chip, EmptyState, PageHeader } from "@/components/bjj/ui";
 import { computeEntryReward, type EntryReward } from "@/lib/bjj/reward";
 import { computeEntryXpReward, type EntryXpReward } from "@/lib/bjj/xp";
+import { dayKey } from "@/lib/bjj/plan";
 import { topCatchers, defensesFor } from "@/lib/bjj/caught";
 import { track } from "@/lib/bjj/telemetry";
 import { useDiary, useProfile, useProgress, useReviewed } from "@/lib/bjj/store";
@@ -17,6 +18,7 @@ import { BELT_ORDER, GROUP_LABEL } from "@/lib/bjj/constants";
 import type { Group, Intensity, StruggleTag, Technique } from "@/lib/bjj/types";
 import { STRUGGLE_TAGS, STRUGGLE_LABEL, showStruggle } from "@/lib/bjj/struggle";
 import {
+  Check,
   Plus,
   Search,
   CalendarDays,
@@ -89,6 +91,8 @@ function Diary() {
   const [openGroup, setOpenGroup] = useState<Group | null>(null);
   // Вторичные поля (интенсивность/раунды/самочувствие/травма) под «Подробнее»
   const [detailsOpen, setDetailsOpen] = useState(false);
+  // Блок «Чем поймали» свёрнут для новичков без прошлых записей
+  const [caughtOpen, setCaughtOpen] = useState(false);
 
   const resetForm = () => {
     setPicked([]);
@@ -103,6 +107,7 @@ function Diary() {
     setStruggle(null);
     setOpenGroup(null);
     setDetailsOpen(false);
+    setCaughtOpen(false);
     setAdding(false);
     setEditingId(null);
   };
@@ -122,7 +127,8 @@ function Diary() {
     setStruggle(null);
     setOpenGroup(null);
     setDetailsOpen(false);
-    setDate(new Date().toISOString().slice(0, 10));
+    setCaughtOpen(entries.length > 0);
+    setDate(dayKey(new Date()));
     setConfirmDelete(null);
     setAdding(true);
   };
@@ -162,13 +168,14 @@ function Diary() {
     setOpenGroup(null);
     // При редактировании с заполненными вторичными полями раскрываем сразу, иначе они «пропали»
     setDetailsOpen(Boolean(e.intensity || e.wellbeing || e.rounds || e.injury));
+    setCaughtOpen(entries.length > 0 || (e.caughtBy?.length ?? 0) > 0);
     setConfirmDelete(null);
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // дата по умолчанию — сегодня (в effect, чтобы не ловить hydration mismatch)
+  // дата по умолчанию - сегодня в локальном времени (в effect, чтобы не ловить hydration mismatch)
   useEffect(() => {
-    if (!date) setDate(new Date().toISOString().slice(0, 10));
+    if (!date) setDate(dayKey(new Date()));
   }, [date]);
 
   const searchResults = useMemo(() => {
@@ -288,6 +295,35 @@ function Diary() {
     resetForm();
   };
 
+  // Быстрая отметка тренировки за сегодня в 1 тап (без техник и деталей)
+  const quickSaveToday = () => {
+    const today = new Date();
+    const payload = { date: dayKey(today), techniqueIds: [] as number[] };
+    setReward({
+      reward: computeEntryReward({
+        entriesBefore: entries,
+        entry: payload,
+        progressBefore: progress,
+        techniques: TECHNIQUES,
+        frequency: profile.frequency,
+        today,
+      }),
+      techniqueIds: [],
+      xp: computeEntryXpReward({
+        entriesBefore: entries,
+        entry: payload,
+        progressBefore: progress,
+        techniques: TECHNIQUES,
+        belt: profile.belt,
+        reviewed,
+      }),
+    });
+    addEntry(payload);
+    track("entry_saved");
+    hapticSuccess();
+    resetForm();
+  };
+
   // Топ сабмишенов, на которые ловили за последние 30 дней, с прямым выходом на защиты
   const topCaught = useMemo(() => {
     const sinceMs = Date.now() - 30 * 24 * 60 * 60 * 1000;
@@ -395,7 +431,7 @@ function Diary() {
             <input
               type="date"
               value={date}
-              max={new Date().toISOString().slice(0, 10)}
+              max={dayKey(new Date())}
               onChange={(e) => setDate(e.target.value)}
               className="rounded-xl border border-input bg-background px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-ring"
             />
@@ -499,61 +535,77 @@ function Diary() {
             </div>
           )}
 
-          {/* Чем поймали: сабмишены соперника — кормят «Что тебя ловит» и генератор */}
-          {caught.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {caught.map((id) => (
-                <TechniqueChip
-                  key={id}
-                  technique={TECH_BY_ID[id]}
-                  onRemove={() => setCaught((p) => p.filter((x) => x !== id))}
+          {/* Чем поймали: сабмишены соперника - кормят «Что тебя ловит» и генератор.
+              У новичков без записей блок свёрнут, чтобы не перегружать первый шаг. */}
+          {!caughtOpen && caught.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => setCaughtOpen(true)}
+              aria-expanded={false}
+              className="flex w-full items-center gap-1.5 rounded-xl px-1 py-1 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+            >
+              <ChevronDown className="h-3.5 w-3.5" />
+              <ShieldAlert className="h-3.5 w-3.5" />
+              Чем тебя поймали? (необязательно)
+            </button>
+          ) : (
+            <>
+              {caught.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {caught.map((id) => (
+                    <TechniqueChip
+                      key={id}
+                      technique={TECH_BY_ID[id]}
+                      onRemove={() => setCaught((p) => p.filter((x) => x !== id))}
+                    />
+                  ))}
+                </div>
+              )}
+              <div className="relative">
+                <ShieldAlert className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  value={caughtQuery}
+                  onChange={(e) => setCaughtQuery(e.target.value)}
+                  placeholder="Чем тебя поймали? Добавить сабмишен…"
+                  className="w-full rounded-xl border border-input bg-background py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring"
                 />
-              ))}
-            </div>
-          )}
-          <div className="relative">
-            <ShieldAlert className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              value={caughtQuery}
-              onChange={(e) => setCaughtQuery(e.target.value)}
-              placeholder="Чем тебя поймали? Добавить сабмишен…"
-              className="w-full rounded-xl border border-input bg-background py-2.5 pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring"
-            />
-            {caughtResults.length > 0 && (
-              <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-lg">
-                {caughtResults.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => {
-                      setCaught((p) => [...p, t.id]);
-                      setCaughtQuery("");
-                    }}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted"
-                    style={{ borderLeft: `3px solid var(--belt-${t.belt})` }}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{t.nameRu}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {GROUP_LABEL[t.group]}
-                    </span>
-                  </button>
-                ))}
+                {caughtResults.length > 0 && (
+                  <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-border bg-popover shadow-lg">
+                    {caughtResults.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => {
+                          setCaught((p) => [...p, t.id]);
+                          setCaughtQuery("");
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-muted"
+                        style={{ borderLeft: `3px solid var(--belt-${t.belt})` }}
+                      >
+                        <span className="min-w-0 flex-1 truncate">{t.nameRu}</span>
+                        <span className="shrink-0 text-xs text-muted-foreground">
+                          {GROUP_LABEL[t.group]}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          {quickCaught.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {quickCaught.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setCaught((p) => [...p, t.id])}
-                  className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>{t.label}</span>
-                </button>
-              ))}
-            </div>
+              {quickCaught.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {quickCaught.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setCaught((p) => [...p, t.id])}
+                      className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/40 px-2.5 py-1 text-[11px] text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>{t.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
           {/* Диагностика: показывается только при сигнале сопротивления (был спарринг) */}
@@ -710,7 +762,7 @@ function Diary() {
               {editingId
                 ? "Сохранить изменения"
                 : picked.length === 0
-                  ? "Сохранить (спарринг)"
+                  ? "Отметить тренировку"
                   : "Сохранить"}
             </Button>
           </div>
@@ -723,6 +775,18 @@ function Diary() {
           icon={<NotebookPen className="h-8 w-8" />}
           title="Пока нет записей"
           hint="Отмечай каждую тренировку: приложение подскажет, что повторить и куда двигаться."
+          action={
+            <>
+              <Button variant="primary" size="md" onClick={startAdd}>
+                <Plus className="h-4 w-4" />
+                Записать тренировку
+              </Button>
+              <Button variant="soft" size="md" onClick={quickSaveToday}>
+                <Check className="h-4 w-4" />
+                Был сегодня (в 1 тап)
+              </Button>
+            </>
+          }
         />
       )}
 

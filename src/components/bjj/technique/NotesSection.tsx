@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useNotes } from "@/lib/bjj/store";
 import { track } from "@/lib/bjj/telemetry";
-import { PencilLine } from "lucide-react";
+import { PencilLine, Plus } from "lucide-react";
 
 // «Мои заметки» на карточке техники: личный блокнот (детали от тренера, свои
 // ошибки). Автосохранение с дебаунсом; пустая строка удаляет заметку.
-// Хранение как у прогресса: localStorage + облако для залогиненных.
+// Если заметки ещё нет, свёрнут в компактную кнопку, чтобы не отодвигать механику вниз.
 export function NotesSection({ techniqueId }: { techniqueId: number }) {
   const { notes, setNote, hydrated } = useNotes();
   const saved = notes[techniqueId] ?? "";
 
   const [draft, setDraft] = useState("");
   const [dirty, setDirty] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Последний драфт для сохранения при размонтировании (уход со страницы до дебаунса)
   const pending = useRef<{ dirty: boolean; value: string }>({ dirty: false, value: "" });
@@ -20,6 +22,10 @@ export function NotesSection({ techniqueId }: { techniqueId: number }) {
   useEffect(() => {
     if (!dirty) setDraft(saved);
   }, [saved, dirty]);
+
+  useEffect(() => {
+    if (expanded) textareaRef.current?.focus();
+  }, [expanded]);
 
   useEffect(
     () => () => {
@@ -45,6 +51,23 @@ export function NotesSection({ techniqueId }: { techniqueId: number }) {
     }, 600);
   };
 
+  if (!expanded && !draft.trim() && !saved.trim()) {
+    return (
+      <button
+        type="button"
+        disabled={!hydrated}
+        onClick={() => setExpanded(true)}
+        className="flex w-full items-center justify-between rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+      >
+        <span className="flex items-center gap-2">
+          <PencilLine className="h-4 w-4 text-primary" />
+          Добавить личную заметку
+        </span>
+        <Plus className="h-4 w-4" />
+      </button>
+    );
+  }
+
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
       <div className="mb-2 flex items-center justify-between">
@@ -57,6 +80,7 @@ export function NotesSection({ techniqueId }: { techniqueId: number }) {
         )}
       </div>
       <textarea
+        ref={textareaRef}
         value={draft}
         onChange={(e) => onChange(e.target.value)}
         disabled={!hydrated}

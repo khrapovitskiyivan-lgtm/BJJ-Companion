@@ -13,13 +13,14 @@ import type { Belt, ProgressStatus, Technique } from "@/lib/bjj/types";
 import {
   ArrowLeft,
   ArrowRight,
+  Bookmark,
   Check,
   Circle,
   CircleDot,
+  NotebookPen,
   Share2,
   ShieldAlert,
   Sparkles,
-  Crown,
 } from "lucide-react";
 
 // Новые компоненты
@@ -42,7 +43,7 @@ import { GlossaryProvider, GlossaryText } from "@/components/bjj/GlossaryText";
 import { StyleBadges } from "@/components/bjj/StyleBadges";
 
 import { Clock3, AlertTriangle } from "lucide-react";
-import { BackButton, Badge } from "@/components/bjj/ui";
+import { BackButton, Badge, buttonClass } from "@/components/bjj/ui";
 
 export const Route = createFileRoute("/technique/$id")({
   component: TechniquePage,
@@ -115,7 +116,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
     if (reviewedHydrated) markReviewed(tech.id);
   }, [reviewedHydrated, tech.id, markReviewed]);
 
-  // Избранное: корона в шапке карточки
+  // Избранное: подписанная кнопка «Сохранить» в панели действий карточки
   const { favorites, toggleFavorite } = useFavorites();
   const isFav = !!favorites[tech.id];
 
@@ -252,31 +253,13 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
             else void router.navigate({ to: "/map" });
           }}
         />
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              haptic();
-              toggleFavorite(tech.id);
-              track("favorite_toggle", String(tech.id));
-            }}
-            aria-label={isFav ? "Убрать из избранного" : "В избранное"}
-            className="grid h-10 w-10 place-items-center rounded-full border border-border transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            style={
-              isFav
-                ? { color: "var(--brand-gold-ink)" }
-                : { color: "var(--color-muted-foreground)" }
-            }
-          >
-            <Crown className="h-4 w-4" fill={isFav ? "var(--brand-gold-ink)" : "none"} />
-          </button>
-          <button
-            onClick={share}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            {shared ? "Ссылка скопирована!" : "Поделиться"}
-          </button>
-        </div>
+        <button
+          onClick={share}
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Share2 className="h-3.5 w-3.5" />
+          {shared ? "Ссылка скопирована!" : "Поделиться"}
+        </button>
       </div>
 
       {/* Шапка */}
@@ -284,23 +267,9 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
         className="rounded-2xl border border-border bg-card p-4 shadow-sm"
         style={{ borderLeft: `4px solid var(--belt-${tech.belt})` }}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight">{tech.nameRu}</h1>
-            <p className="text-xs text-muted-foreground">{tech.nameEn}</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              haptic("medium");
-              cycleStatus(tech.id);
-            }}
-            aria-label={`Статус: ${STATUS_LABEL[status]}`}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 transition-transform active:scale-95"
-            style={{ borderColor: STATUS_COLOR[status], color: STATUS_COLOR[status] }}
-          >
-            <Icon className="h-5 w-5" strokeWidth={2.4} />
-          </button>
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight">{tech.nameRu}</h1>
+          <p className="text-xs text-muted-foreground">{tech.nameEn}</p>
         </div>
         {/* Спокойная мета-строка вместо «стены» из 10+ бейджей */}
         <p className="mt-2.5 text-xs text-muted-foreground">
@@ -330,6 +299,76 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
             {reason.text}
           </p>
         )}
+        {/* Подписанные действия: статус, закладка и прямой выход в дневник */}
+        <div className="mt-4 space-y-2 border-t border-border/70 pt-3.5">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                haptic("medium");
+                cycleStatus(tech.id);
+              }}
+              aria-label={`Статус: ${STATUS_LABEL[status]}`}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              style={
+                status === "done"
+                  ? {
+                      borderColor: "var(--status-done)",
+                      background: "var(--success-soft)",
+                      color: "var(--status-done-ink)",
+                    }
+                  : status === "in_progress"
+                    ? {
+                        borderColor: "var(--color-primary)",
+                        background: "var(--color-primary-soft)",
+                        color: "var(--color-primary)",
+                      }
+                    : {
+                        borderColor: "var(--color-border)",
+                        background: "var(--color-background)",
+                        color: "var(--color-muted-foreground)",
+                      }
+              }
+            >
+              <Icon className="h-4 w-4 shrink-0" strokeWidth={2.3} />
+              <span className="truncate">{STATUS_LABEL[status]}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptic();
+                toggleFavorite(tech.id);
+                track("favorite_toggle", String(tech.id));
+              }}
+              aria-label={isFav ? "Убрать из избранного" : "Сохранить в избранное"}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              style={
+                isFav
+                  ? {
+                      borderColor: "var(--brand-gold-ink)",
+                      background: "var(--color-accent)",
+                      color: "var(--brand-gold-ink)",
+                    }
+                  : {
+                      borderColor: "var(--color-border)",
+                      background: "var(--color-background)",
+                      color: "var(--color-muted-foreground)",
+                    }
+              }
+            >
+              <Bookmark className="h-4 w-4 shrink-0" fill={isFav ? "currentColor" : "none"} />
+              <span className="truncate">{isFav ? "Сохранено" : "Сохранить"}</span>
+            </button>
+          </div>
+          <Link
+            to="/diary"
+            search={{ add: true, techs: String(tech.id) }}
+            className={buttonClass("primary", "md", "w-full")}
+          >
+            <NotebookPen className="h-4 w-4 shrink-0" />
+            Записать в дневник
+          </Link>
+        </div>
       </header>
 
       {personalReady && step && (

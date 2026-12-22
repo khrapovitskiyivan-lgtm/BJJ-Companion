@@ -6,6 +6,7 @@ import { ConsentGate } from "./ConsentGate";
 import { SupportIntro } from "./Support";
 import { Logo } from "./Logo";
 import { AvatarMenu } from "./AvatarMenu";
+import { Button } from "./ui";
 import {
   CONSENT_VERSION,
   getDeviceId,
@@ -70,6 +71,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [forceSetup, setForceSetup] = useState(false);
 
   // Держим системную кнопку Telegram в режиме «Закрыть» (возврат делаем своими кнопками «Назад»)
   useEffect(() => {
@@ -103,10 +105,10 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
     };
   }, [hydrated]);
 
-  // Ссылка на карточку (startapp=t<id>): новичок сначала проходит онбординг и гейт согласия, потом в карточку.
-  // Ждём загрузки Telegram SDK, чтобы не потерять start_param на медленной сети.
+  // Ссылка на карточку (startapp=t<id>): ведём сразу в карточку без блокировки по согласию
+  // и онбордингу (в т.ч. в локальном режиме). Ждём загрузки Telegram SDK на медленной сети.
   useEffect(() => {
-    if (!hydrated || !profile.onboardingDone || !hasConsent() || deepLinkDone) return;
+    if (!hydrated || deepLinkDone) return;
     let tries = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const check = () => {
@@ -127,7 +129,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [hydrated, profile.onboardingDone, profile.consentVersion, navigate]);
+  }, [hydrated, navigate]);
 
   // Анонимный отчёт в глобальную статистику (device_id + пояс); троттлинг внутри
   useEffect(() => {
@@ -214,10 +216,13 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
     return <div className="min-h-dvh bg-background" />;
   }
 
-  // Гейт согласия: до онбординга и до любой отправки на сервер. Показывается,
-  // пока согласие не пройдено для текущей версии (в т.ч. существующим
-  // пользователям после bump CONSENT_VERSION).
-  if ((profile.consentVersion ?? 0) < CONSENT_VERSION) {
+  // Гейт согласия и онбординга: при прямом заходе на /technique/$id из канала даём
+  // сначала прочитать разбор (все отправщики молчат, пока нет согласия и онбординга).
+  const needsConsent = (profile.consentVersion ?? 0) < CONSENT_VERSION;
+  const needsOnboarding = !profile.onboardingDone;
+  const isTechPreview = pathname.startsWith("/technique/");
+
+  if (needsConsent && (!isTechPreview || forceSetup)) {
     const stamp = () => ({ consentVersion: CONSENT_VERSION, consentAt: new Date().toISOString() });
     return (
       <ConsentGate
@@ -230,22 +235,25 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
     );
   }
 
-  if (!profile.onboardingDone) {
+  if (needsOnboarding && (!isTechPreview || forceSetup)) {
     return (
       <Onboarding
         onDone={(p, knownIds) => {
-          // Отмеченные в опросе техники — сразу «изучено» (одной массовой записью)
+          // Отмеченные в опросе техники - сразу «изучено» (одной массовой записью)
           if (knownIds.length) {
             const next = { ...progress };
             for (const id of knownIds) next[id] = "done";
             setProgress(next);
           }
+          setForceSetup(false);
           update({ ...p, onboardingDone: true });
           track("onboarding_done");
         }}
       />
     );
   }
+
+  const showPreviewBanner = isTechPreview && (needsConsent || needsOnboarding);
 
   return (
     <div className="min-h-dvh bg-background text-foreground pb-[calc(5rem+env(safe-area-inset-bottom))]">
@@ -294,7 +302,19 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
           </button>
         </div>
       </header>
-      <main className={`mx-auto px-4 py-4 ${wide ? "max-w-6xl" : "max-w-xl"}`}>{children}</main>
+      <main className={`mx-auto px-4 py-4 ${wide ? "max-w-6xl" : "max-w-xl"}`}>
+        {showPreviewBanner && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary-soft px-3.5 py-2.5">
+            <p className="min-w-0 text-xs leading-snug text-foreground">
+              Открыл разбор из канала? Настрой пояс за 20 сек - появятся дневник, прогресс и карта
+            </p>
+            <Button variant="soft" size="sm" className="shrink-0 bg-card" onClick={() => setForceSetup(true)}>
+              Настроить
+            </Button>
+          </div>
+        )}
+        {children}
+      </main>
       <BottomNav />
       {menuOpen && <AvatarMenu onClose={() => setMenuOpen(false)} />}
     </div>

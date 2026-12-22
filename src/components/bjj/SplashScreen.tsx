@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getStartParam } from "@/lib/telegram";
 
 // Полноэкранная видео-заставка при запуске.
 // Показывается один раз за сессию, muted-autoplay, авто-скрытие по окончании + «Пропустить».
@@ -15,6 +16,15 @@ export function SplashScreen() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (sessionStorage.getItem(SESSION_KEY)) return; // уже показывали в этой сессии
+    // При переходе по диплинку (из поста канала, инвайта и т.п.) не задерживаем 4-секундной заставкой
+    if (getStartParam() !== null) {
+      try {
+        sessionStorage.setItem(SESSION_KEY, "1");
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
     setShow(true);
     // Заставка ~4с. Приложение монтируется ПОД оверлеем и всё это время греет данные
     // (гидратация профиля/прогресса + облачная синхронизация Supabase, до 3с) — к снятию
