@@ -14,7 +14,6 @@ import type { Belt, ProgressStatus, Technique } from "@/lib/bjj/types";
 import {
   ArrowLeft,
   ArrowRight,
-  Bookmark,
   Check,
   Circle,
   CircleDot,
@@ -22,6 +21,7 @@ import {
   Share2,
   ShieldAlert,
   Sparkles,
+  Crown,
 } from "lucide-react";
 
 // Новые компоненты
@@ -117,7 +117,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
     if (reviewedHydrated) markReviewed(tech.id);
   }, [reviewedHydrated, tech.id, markReviewed]);
 
-  // Избранное: подписанная кнопка «Сохранить» в панели действий карточки
+  // Избранное: подписанная кнопка «В избранное / В избранном» в панели действий карточки
   const { favorites, toggleFavorite } = useFavorites();
   const isFav = !!favorites[tech.id];
 
@@ -322,7 +322,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
                 track("status_toggle", next);
               }}
               aria-label={`Статус: ${STATUS_LABEL[status]}`}
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               style={
                 status === "done"
                   ? {
@@ -353,8 +353,9 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
                 toggleFavorite(tech.id);
                 track("favorite_toggle", String(tech.id));
               }}
-              aria-label={isFav ? "Убрать из избранного" : "Сохранить в избранное"}
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={isFav ? "Убрать из избранного" : "Добавить в избранное"}
+              aria-pressed={isFav}
+              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               style={
                 isFav
                   ? {
@@ -369,8 +370,8 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
                     }
               }
             >
-              <Bookmark className="h-4 w-4 shrink-0" fill={isFav ? "currentColor" : "none"} />
-              <span className="truncate">{isFav ? "Сохранено" : "Сохранить"}</span>
+              <Crown className="h-4 w-4 shrink-0" fill={isFav ? "var(--brand-gold)" : "none"} />
+              <span className="truncate">{isFav ? "В избранном" : "В избранное"}</span>
             </button>
           </div>
           <Link

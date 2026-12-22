@@ -209,7 +209,7 @@ function Library() {
               resetPage();
             }}
           >
-            Мои заметки ({notesCount})
+            Заметки ({notesCount})
           </Chip>
         )}
       </div>

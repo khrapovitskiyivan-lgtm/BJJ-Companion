@@ -211,7 +211,7 @@ function AtlasNeighborCard({
           {isFav && (
             <Crown
               className="h-3.5 w-3.5"
-              style={{ color: "var(--brand-gold-ink)" }}
+              style={{ color: "var(--brand-gold-ink)", fill: "var(--brand-gold)" }}
               aria-label="В избранном"
             />
           )}
@@ -370,7 +370,7 @@ function AtlasFocusCard({
         <button
           type="button"
           onClick={onToggleFav}
-          aria-label={isFav ? "Убрать из избранного" : "В избранное"}
+          aria-label={isFav ? "Убрать из избранного" : "Добавить в избранное"}
           aria-pressed={isFav}
           className="-mr-1 -mt-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -393,15 +393,15 @@ function AtlasFocusCard({
         <p className="mt-2 text-[11px] text-muted-foreground">{statParts.join(" · ")}</p>
       )}
 
-      {/* Строка 4: панель действий */}
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+      {/* Строка 4: панель действий (всегда в одну строку на 360-390px) */}
+      <div className="mt-3 flex flex-nowrap items-center gap-1.5 border-t border-border pt-3">
         <button
           type="button"
           onClick={onCycleStatus}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-border bg-background px-2 py-1.5 text-[11px] font-medium text-foreground transition hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:text-xs"
           title="Переключить статус изучения"
         >
-          <StatusIcon className="h-3.5 w-3.5" style={{ color: STATUS_COLOR[status] }} />
+          <StatusIcon className="h-3.5 w-3.5 shrink-0" style={{ color: STATUS_COLOR[status] }} />
           <span>{STATUS_LABEL[status]}</span>
         </button>
 
@@ -409,21 +409,26 @@ function AtlasFocusCard({
           <button
             type="button"
             onClick={() => onSelectPaired(paired.id)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`Другая сторона: ${paired.nameRu}`}
+            className="inline-flex min-h-9 min-w-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-border bg-background px-2 py-1.5 text-[11px] font-medium text-foreground transition hover:bg-muted active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring min-[375px]:text-xs"
             title={`Перейти к парной ситуации: ${paired.nameRu}`}
           >
-            <ArrowLeftRight className="h-3.5 w-3.5 text-muted-foreground" />
-            <span>Другая сторона</span>
+            <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <span className="truncate">Сторона</span>
           </button>
         )}
 
         <Link
           to="/technique/$id"
           params={{ id: String(focus.id) }}
-          className={buttonClass("primary", "sm", "ml-auto min-h-9")}
+          className={buttonClass(
+            "primary",
+            "sm",
+            "ml-auto min-h-9 shrink-0 gap-1 whitespace-nowrap px-2.5 text-[11px] min-[375px]:text-xs",
+          )}
         >
-          <span>Открыть разбор</span>
-          <ArrowUpRight className="h-3.5 w-3.5" />
+          <span>Разбор</span>
+          <ArrowUpRight className="h-3.5 w-3.5 shrink-0" />
         </Link>
       </div>
     </div>
@@ -457,7 +462,7 @@ function OverviewPositionCard({
         {item.hasFav && (
           <Crown
             className="h-3.5 w-3.5 shrink-0"
-            style={{ color: "var(--brand-gold-ink)" }}
+            style={{ color: "var(--brand-gold-ink)", fill: "var(--brand-gold)" }}
             aria-label="Есть избранные техники"
           />
         )}
@@ -1148,7 +1153,7 @@ export function TechniqueAtlas({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Нажми на любую соседнюю карточку, чтобы перенести её в центр и увидеть её входы,
                 продолжения и контры. Путь сохраняется сверху в строке навигации, а кнопка
-                «Открыть разбор» ведёт к полному описанию и видео.
+                «Разбор» ведёт к полному описанию и видео.
               </p>
             </div>
 
@@ -1193,7 +1198,7 @@ export function TechniqueAtlas({
                   <span>Изучено</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Crown className="h-3.5 w-3.5" style={{ color: "var(--brand-gold-ink)" }} />
+                  <Crown className="h-3.5 w-3.5" style={{ color: "var(--brand-gold-ink)", fill: "var(--brand-gold)" }} />
                   <span>Избранное</span>
                 </div>
               </div>
