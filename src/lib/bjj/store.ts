@@ -415,9 +415,109 @@ export function useFavorites() {
 }
 
 // === TELEGRAM CLOUD SYNC (по проверенному initData / tg_user_id) ===
+const TG_DIRTY_KEY = "bjj.tgDirty.v1";
+const ALL_TG_DIRTY_KEYS = ["progress", "diary", "notes", "favorites", "profile"] as const;
+type TgDirtyKey = (typeof ALL_TG_DIRTY_KEYS)[number];
+export type TgSyncState = "idle" | "syncing" | "synced" | "pending" | "offline" | "error";
+
+export interface SyncStatus {
+  online: boolean;
+  pending: boolean;
+  state: TgSyncState;
+}
+
+const SSR_SYNC_STATUS: SyncStatus = { online: true, pending: false, state: "idle" };
+
 let tgSyncBooted = false;
 let tgPushTimer: number | null = null;
-let tgPendingPatch: TgSyncPatch = {};
+let tgFlushInFlight = false;
+let tgSyncState: TgSyncState = "idle";
+const dirtyRevision: Record<TgDirtyKey, number> = {
+  progress: 0,
+  diary: 0,
+  notes: 0,
+  favorites: 0,
+  profile: 0,
+};
+const syncListeners = new Set<(s: SyncStatus) => void>();
+
+function readTgDirty(): TgDirtyKey[] {
+  if (typeof window === "undefined") return [];
+  const raw = readJSON<unknown>(TG_DIRTY_KEY, []);
+  if (!Array.isArray(raw)) return [];
+  return Array.from(
+    new Set(raw.filter((k): k is TgDirtyKey => typeof k === "string" && (ALL_TG_DIRTY_KEYS as readonly string[]).includes(k))),
+  );
+}
+
+function writeTgDirty(keys: TgDirtyKey[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (keys.length === 0) window.localStorage.removeItem(TG_DIRTY_KEY);
+    else window.localStorage.setItem(TG_DIRTY_KEY, JSON.stringify(Array.from(new Set(keys))));
+  } catch {
+    /* ignore */
+  }
+}
+
+function markTgDirty(keys: TgDirtyKey[]): void {
+  if (keys.length === 0) return;
+  const set = new Set<TgDirtyKey>(readTgDirty());
+  for (const k of keys) {
+    set.add(k);
+    dirtyRevision[k]++;
+  }
+  writeTgDirty(Array.from(set));
+  notifySyncStatus();
+}
+
+function getSyncStatusSnapshot(): SyncStatus {
+  if (typeof window === "undefined") return SSR_SYNC_STATUS;
+  const online = typeof navigator !== "undefined" ? navigator.onLine !== false : true;
+  const pending = readTgDirty().length > 0;
+  const state: TgSyncState = !online ? "offline" : tgSyncState;
+  return { online, pending, state };
+}
+
+function notifySyncStatus(): void {
+  const snap = getSyncStatusSnapshot();
+  for (const l of syncListeners) l(snap);
+}
+
+function setTgSyncState(next: TgSyncState): void {
+  tgSyncState = next;
+  notifySyncStatus();
+}
+
+export function useSyncStatus(): SyncStatus {
+  const [status, setStatus] = useState<SyncStatus>(SSR_SYNC_STATUS);
+  useEffect(() => {
+    setStatus(getSyncStatusSnapshot());
+    syncListeners.add(setStatus);
+    return () => {
+      syncListeners.delete(setStatus);
+    };
+  }, []);
+  return status;
+}
+
+function buildDirtyPatch(keys: TgDirtyKey[]): TgSyncPatch {
+  const patch: TgSyncPatch = {};
+  for (const k of keys) {
+    if (k === "progress") patch.progress = progressSnapshot ?? readJSON<ProgressMap>(PROGRESS_KEY, {});
+    else if (k === "diary") patch.diary = diarySnapshot ?? readJSON<DiaryEntry[]>(DIARY_KEY, []);
+    else if (k === "notes") patch.notes = notesSnapshot ?? readJSON<NotesMap>(NOTES_KEY, {});
+    else if (k === "favorites") patch.favorites = favoritesSnapshot ?? readJSON<FavoritesMap>(FAVORITES_KEY, {});
+    else if (k === "profile") {
+      const prof = profileSnapshot ?? {
+        ...DEFAULT_PROFILE,
+        ...readJSON<Partial<StyleProfile>>(PROFILE_KEY, {}),
+      };
+      patch.profile = extractSyncableProfile(prof);
+    }
+  }
+  return patch;
+}
 
 function getTgInitData(): string | null {
   if (typeof window === "undefined" || !isTelegram() || !hasConsent()) return null;
@@ -426,25 +526,97 @@ function getTgInitData(): string | null {
 }
 
 function scheduleTgPush(patch: TgSyncPatch): void {
-  const initData = getTgInitData();
-  if (!initData) return;
-  tgPendingPatch = { ...tgPendingPatch, ...patch };
+  if (typeof window === "undefined" || !isTelegram() || !hasConsent()) return;
+  const keys = Object.keys(patch).filter((k): k is TgDirtyKey =>
+    (ALL_TG_DIRTY_KEYS as readonly string[]).includes(k),
+  );
+  if (keys.length === 0) return;
+
+  // Сразу фиксируем dirty-ключи в localStorage, чтобы не потерять правки при офлайне/сбоях
+  markTgDirty(keys);
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    setTgSyncState("offline");
+    return;
+  }
+  setTgSyncState("pending");
+
   if (tgPushTimer != null) window.clearTimeout(tgPushTimer);
   tgPushTimer = window.setTimeout(() => {
-    const toSend = tgPendingPatch;
-    tgPendingPatch = {};
     tgPushTimer = null;
-    const freshInit = getTgInitData();
-    if (freshInit && Object.keys(toSend).length > 0) {
-      void pushTgState(freshInit, toSend);
-    }
+    void flushDirtyTgSync();
   }, 800);
 }
 
+// Досылает все накопленные локальные изменения (dirty-ключи) в Telegram-облако.
+// Не сбрасывает ключ, если запрос упал или ключ изменили повторно во время запроса.
+export async function flushDirtyTgSync(): Promise<boolean> {
+  if (typeof window === "undefined") return true;
+  if (tgFlushInFlight) return false;
+  const keysToSend = readTgDirty();
+  if (keysToSend.length === 0) return true;
+
+  const initData = getTgInitData();
+  if (!initData) {
+    setTgSyncState("pending");
+    return false;
+  }
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    setTgSyncState("offline");
+    return false;
+  }
+
+  const revsAtStart: Partial<Record<TgDirtyKey, number>> = {};
+  for (const k of keysToSend) revsAtStart[k] = dirtyRevision[k];
+  const patch = buildDirtyPatch(keysToSend);
+
+  tgFlushInFlight = true;
+  setTgSyncState("syncing");
+  try {
+    const ok = await pushTgState(initData, patch);
+    if (!ok) {
+      setTgSyncState(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
+      return false;
+    }
+    const stillDirty = readTgDirty().filter(
+      (k) => !keysToSend.includes(k) || dirtyRevision[k] !== revsAtStart[k],
+    );
+    writeTgDirty(stillDirty);
+    if (stillDirty.length > 0) {
+      setTgSyncState("pending");
+      if (tgPushTimer == null) {
+        tgPushTimer = window.setTimeout(() => {
+          tgPushTimer = null;
+          void flushDirtyTgSync();
+        }, 800);
+      }
+    } else {
+      setTgSyncState("synced");
+    }
+    return true;
+  } finally {
+    tgFlushInFlight = false;
+  }
+}
+
 // Одноразовая авто-синхронизация при открытии Mini App (ждём появления initData до ~2с)
+// плюс подписка на online/offline/visibilitychange для автоповтора dirty-очереди.
 function ensureTgSyncStarted(): void {
   if (typeof window === "undefined" || tgSyncBooted) return;
   tgSyncBooted = true;
+
+  window.addEventListener("online", () => {
+    notifySyncStatus();
+    if (readTgDirty().length > 0) void flushDirtyTgSync();
+  });
+  window.addEventListener("offline", () => {
+    setTgSyncState("offline");
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && readTgDirty().length > 0) {
+      void flushDirtyTgSync();
+    }
+  });
+
   let tries = 0;
   const attempt = () => {
     if (getTgInitData()) {
@@ -461,6 +633,10 @@ function ensureTgSyncStarted(): void {
 export async function syncTelegramCloudNow(): Promise<boolean> {
   const initData = getTgInitData();
   if (!initData) return false;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    setTgSyncState("offline");
+    return false;
+  }
 
   const localProfile = profileSnapshot ?? {
     ...DEFAULT_PROFILE,
@@ -470,7 +646,10 @@ export async function syncTelegramCloudNow(): Promise<boolean> {
   const localDiary = diarySnapshot ?? readJSON<DiaryEntry[]>(DIARY_KEY, []);
   const localNotes = notesSnapshot ?? readJSON<NotesMap>(NOTES_KEY, {});
   const localFavorites = favoritesSnapshot ?? readJSON<FavoritesMap>(FAVORITES_KEY, {});
+  const dirtyKeys = readTgDirty();
+  const hasDirty = dirtyKeys.length > 0;
 
+  setTgSyncState("syncing");
   const remote = await pullTgState(initData);
   if (remote) {
     const mergedProgress = mergeProgress(remote.progress, localProgress);
@@ -489,41 +668,59 @@ export async function syncTelegramCloudNow(): Promise<boolean> {
     writeJSON(PROFILE_KEY, mergedProfile);
     publishProfile(mergedProfile);
 
-    // Если локально были данные сверх облака — докидываем объединённое состояние обратно
+    // Если локально были данные сверх облака или остались dirty-правки — докидываем обратно
     const hasExtraLocal =
+      hasDirty ||
       Object.keys(mergedProgress).length > Object.keys(remote.progress).length ||
       mergedDiary.length > remote.diary.length ||
       Object.keys(mergedNotes).length > Object.keys(remote.notes).length ||
       Object.keys(mergedFavorites).length > Object.keys(remote.favorites).length ||
       (mergedProfile.onboardingDone && !remote.profile.onboardingDone);
     if (hasExtraLocal) {
-      return await pushTgState(initData, {
+      const ok = await pushTgState(initData, {
         progress: mergedProgress,
         diary: mergedDiary,
         notes: mergedNotes,
         favorites: mergedFavorites,
         profile: extractSyncableProfile(mergedProfile),
       });
+      if (ok) {
+        writeTgDirty([]);
+        setTgSyncState("synced");
+      } else {
+        setTgSyncState(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
+      }
+      return ok;
     }
+    setTgSyncState("synced");
     return true;
   }
 
   // В облаке ещё пусто: если локально уже есть данные — делаем первичный бэкап
   const hasAnyLocal =
+    hasDirty ||
     Object.keys(localProgress).length > 0 ||
     localDiary.length > 0 ||
     Object.keys(localNotes).length > 0 ||
     Object.keys(localFavorites).length > 0 ||
     localProfile.onboardingDone;
   if (hasAnyLocal) {
-    return await pushTgState(initData, {
+    const ok = await pushTgState(initData, {
       progress: localProgress,
       diary: localDiary,
       notes: localNotes,
       favorites: localFavorites,
       profile: extractSyncableProfile(localProfile),
     });
+    if (ok) {
+      writeTgDirty([]);
+      setTgSyncState("synced");
+    } else {
+      setTgSyncState(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
+    }
+    return ok;
   }
+  setTgSyncState("synced");
   return true;
 }
 

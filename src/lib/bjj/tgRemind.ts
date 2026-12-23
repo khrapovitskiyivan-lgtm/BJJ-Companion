@@ -169,3 +169,25 @@ export function canSendCatalogVideo(
   }
   return true;
 }
+
+export const CATALOG_NUDGE_MIN_DAYS = 3; // ждём 3 дня после отметки техник
+export const CATALOG_NUDGE_MAX_DAYS = 30; // не тревожим тех, кто пропал > 30 дней
+
+// Одноразовый бережный триггер для тех, кто отмечает техники, но ещё ни разу
+// не записал тренировку (last_entry === null) и ни разу не получал пуш (last_ping === null).
+// Жёсткий кап 1 раз без SQL-миграции.
+export function canSendCatalogFirstNudge(
+  row: TgChatRow,
+  markedTechCount: number,
+  todayIso: string,
+): boolean {
+  if (row.muted) return false;
+  if (row.paused_until && todayIso <= row.paused_until) return false;
+  if (row.last_entry) return false;
+  if (row.last_ping) return false;
+  if (markedTechCount < 1) return false;
+  const gapMs = Date.parse(todayIso) - Date.parse(row.updated_at);
+  if (Number.isNaN(gapMs)) return false;
+  const gapDays = gapMs / 86_400_000;
+  return gapDays >= CATALOG_NUDGE_MIN_DAYS && gapDays <= CATALOG_NUDGE_MAX_DAYS;
+}

@@ -1,6 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
-import { CATALOG_MIN_TECHS, canSendCatalogVideo, decide, type TgChatRow } from "@/lib/bjj/tgRemind";
+import {
+  CATALOG_MIN_TECHS,
+  canSendCatalogFirstNudge,
+  canSendCatalogVideo,
+  decide,
+  type TgChatRow,
+} from "@/lib/bjj/tgRemind";
 import { TECH_BY_ID } from "@/lib/bjj/data";
 import type { DiaryEntry, ProgressStatus } from "@/lib/bjj/types";
 
@@ -138,7 +144,7 @@ export const Route = createFileRoute("/api/tg-cron")({
         const rows: TgChatRow[] = [];
         for (let offset = 0; offset < 20000; offset += PAGE_SIZE) {
           const page = (await fetch(
-            `${supaUrl}/rest/v1/bjj_tg_chats?muted=eq.false&frequency=not.is.null&select=*&order=tg_user_id.asc`,
+            `${supaUrl}/rest/v1/bjj_tg_chats?muted=eq.false&select=*&order=tg_user_id.asc`,
             {
               headers: { ...supaHeaders, Range: `${offset}-${offset + PAGE_SIZE - 1}` },
               signal: AbortSignal.timeout(5000),
@@ -159,7 +165,10 @@ export const Route = createFileRoute("/api/tg-cron")({
           .filter((x) => x.decision.kind !== "none");
 
         const catalogCandidates = rows.filter(
-          (row) => !row.last_entry && canSendCatalogVideo(row, CATALOG_MIN_TECHS, todayIso),
+          (row) =>
+            !row.last_entry &&
+            (canSendCatalogVideo(row, CATALOG_MIN_TECHS, todayIso) ||
+              canSendCatalogFirstNudge(row, 1, todayIso)),
         );
 
         // 2) Свежие посты канала @myownbjj за последние 7 дней + персональные состояния из bjj_tg_state
@@ -206,44 +215,57 @@ export const Route = createFileRoute("/api/tg-cron")({
           }
         }
 
-        // Формируем очередь контентных уведомлений для каталогизаторов (только при совпадении со свежим видео)
+        // Формируем очередь контентных уведомлений и 1-разового триггера для каталогизаторов
         type QueueItem =
           | { row: TgChatRow; kind: "remind" | "recap" | "soft"; text: string }
-          | { row: TgChatRow; kind: "catalog_video"; text: string; techId: number; techLabel: string };
+          | { row: TgChatRow; kind: "catalog_video" | "catalog_nudge"; text: string; techId: number; techLabel: string };
 
         const queue: QueueItem[] = pending.flatMap(({ row, decision: d }) =>
           d.kind === "none" ? [] : [{ row, kind: d.kind, text: d.text }],
         );
 
-        if (freshTechIds.size > 0) {
-          for (const row of catalogCandidates) {
-            const state = stateByTg.get(row.tg_user_id);
-            const prog = state?.progress_data ?? {};
-            const favs = state?.favorites_data ?? {};
-            const markedEntries = Object.entries(prog).filter(
-              ([id, st]) => (st === "in_progress" || st === "done") && Boolean(TECH_BY_ID[Number(id)]),
-            );
-            if (!canSendCatalogVideo(row, markedEntries.length, todayIso)) continue;
+        for (const row of catalogCandidates) {
+          const state = stateByTg.get(row.tg_user_id);
+          const prog = state?.progress_data ?? {};
+          const favs = state?.favorites_data ?? {};
+          const markedEntries = Object.entries(prog).filter(
+            ([id, st]) => (st === "in_progress" || st === "done") && Boolean(TECH_BY_ID[Number(id)]),
+          );
 
-            const inProgIds = markedEntries
-              .filter(([, st]) => st === "in_progress")
-              .map(([id]) => Number(id));
-            const favIds = Object.entries(favs)
-              .filter(([id, v]) => Boolean(v) && Boolean(TECH_BY_ID[Number(id)]))
-              .map(([id]) => Number(id));
-            const doneIds = markedEntries
-              .filter(([, st]) => st === "done")
-              .map(([id]) => Number(id));
+          const inProgIds = markedEntries
+            .filter(([, st]) => st === "in_progress")
+            .map(([id]) => Number(id));
+          const favIds = Object.entries(favs)
+            .filter(([id, v]) => Boolean(v) && Boolean(TECH_BY_ID[Number(id)]))
+            .map(([id]) => Number(id));
+          const doneIds = markedEntries
+            .filter(([, st]) => st === "done")
+            .map(([id]) => Number(id));
+          const orderedIds = [...inProgIds, ...favIds, ...doneIds];
 
-            const matchId = [...inProgIds, ...favIds, ...doneIds].find((id) => freshTechIds.has(id));
-            if (matchId === undefined) continue;
-            const t = TECH_BY_ID[matchId];
+          if (freshTechIds.size > 0 && canSendCatalogVideo(row, markedEntries.length, todayIso)) {
+            const matchId = orderedIds.find((id) => freshTechIds.has(id));
+            if (matchId !== undefined) {
+              const t = TECH_BY_ID[matchId];
+              queue.push({
+                row,
+                kind: "catalog_video",
+                techId: t.id,
+                techLabel: t.label,
+                text: `На @myownbjj вышел свежий разбор по технике из твоего списка: «${t.nameRu}».\n\nОтключить уведомления: /mute`,
+              });
+              continue;
+            }
+          }
+
+          if (canSendCatalogFirstNudge(row, markedEntries.length, todayIso) && orderedIds.length > 0) {
+            const t = TECH_BY_ID[orderedIds[0]];
             queue.push({
               row,
-              kind: "catalog_video",
+              kind: "catalog_nudge",
               techId: t.id,
               techLabel: t.label,
-              text: `На @myownbjj вышел свежий разбор по технике из твоего списка: «${t.nameRu}».\n\nОтключить уведомления: /mute`,
+              text: `Ты уже отметил(а) в BJJ Companion «${t.nameRu}». Если на этой неделе был(а) на ковре, отметь тренировку в 1 тап - откроется серия недель и план повторения.\n\nОтключить уведомления: /mute`,
             });
           }
         }
@@ -262,6 +284,11 @@ export const Route = createFileRoute("/api/tg-cron")({
             keyboard = [
               [{ text: `Открыть: ${item.techLabel}`, web_app: { url: `${APP_URL}/technique/${item.techId}` } }],
               [{ text: "Был на тренировке (1 тап)", callback_data: "quick_log" }],
+            ];
+          } else if (item.kind === "catalog_nudge") {
+            keyboard = [
+              [{ text: "Был на тренировке (1 тап)", callback_data: "quick_log" }],
+              [{ text: `Открыть: ${item.techLabel}`, web_app: { url: `${APP_URL}/technique/${item.techId}` } }],
             ];
           } else if (item.kind === "recap") {
             const hints = buildPersonalHints(stateByTg.get(row.tg_user_id), freshTechIds, mondayIso, cutoff30Iso);
@@ -344,7 +371,7 @@ export const Route = createFileRoute("/api/tg-cron")({
 
           if (res?.ok) {
             sent++;
-            if (item.kind === "catalog_video") catalogSent++;
+            if (item.kind === "catalog_video" || item.kind === "catalog_nudge") catalogSent++;
             const patch: Record<string, unknown> = { last_ping: todayIso };
             if (item.kind === "soft" || item.kind === "remind") {
               const used = row.soft_ping_week === mondayIso ? row.soft_ping_count : 0;

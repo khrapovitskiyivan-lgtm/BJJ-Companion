@@ -11,6 +11,7 @@ import {
   useNotes,
   useProfile,
   useProgress,
+  useSyncStatus,
   type ProgressMap,
 } from "@/lib/bjj/store";
 import { Button, Section, Sheet } from "@/components/bjj/ui";
@@ -23,6 +24,7 @@ import { SupportSheet } from "@/components/bjj/Support";
 export function AvatarMenu({ onClose }: { onClose: () => void }) {
   const { profile, update } = useProfile();
   const { progress, setProgress, clearProgress } = useProgress();
+  const syncStatus = useSyncStatus();
   const { entries, persist: persistDiary } = useDiary();
   const { notes, setNote } = useNotes();
   const { favorites, toggleFavorite } = useFavorites();
@@ -160,7 +162,15 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
       <Sheet
         title="Настройки"
         subtitle={
-          tgSyncActive ? (
+          !syncStatus.online ? (
+            <span className="inline-flex items-center gap-1 text-warning-ink">
+              <CloudOff className="h-3 w-3" /> нет сети - сохранено на устройстве
+            </span>
+          ) : tgSyncActive && syncStatus.pending ? (
+            <span className="inline-flex items-center gap-1 text-muted-foreground">
+              <Cloud className="h-3 w-3" /> ожидает отправки в облако
+            </span>
+          ) : tgSyncActive ? (
             <span className="inline-flex items-center gap-1 text-status-done-ink">
               <Cloud className="h-3 w-3" /> синхронизируется через Telegram
             </span>

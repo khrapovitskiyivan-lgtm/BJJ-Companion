@@ -5,6 +5,7 @@ import {
   decide,
   nextQuickLogWeek,
   canSendCatalogVideo,
+  canSendCatalogFirstNudge,
   type TgChatRow,
 } from "./tgRemind";
 import type { DiaryEntry } from "./types";
@@ -249,5 +250,29 @@ describe("canSendCatalogVideo", () => {
 
   it("молчит после 45 дней неактивности", () => {
     expect(canSendCatalogVideo(baseCatalog({ updated_at: "2026-05-20T10:00:00+00:00" }), 10, "2026-07-15")).toBe(false);
+  });
+});
+
+describe("canSendCatalogFirstNudge", () => {
+  const baseCatalog = (patch: Partial<TgChatRow> = {}) =>
+    row({ last_entry: null, last_ping: null, updated_at: "2026-07-10T10:00:00+00:00", ...patch });
+
+  it("молчит в первые 2 дня после отметки техник", () => {
+    expect(canSendCatalogFirstNudge(baseCatalog({ updated_at: "2026-07-14T10:00:00+00:00" }), 1, "2026-07-15")).toBe(false);
+    expect(canSendCatalogFirstNudge(baseCatalog({ updated_at: "2026-07-13T10:00:00+00:00" }), 1, "2026-07-15")).toBe(false);
+  });
+
+  it("разрешает ровно 1 пуш на 3-30 день при >= 1 технике и last_ping === null", () => {
+    expect(canSendCatalogFirstNudge(baseCatalog({ updated_at: "2026-07-11T10:00:00+00:00" }), 1, "2026-07-15")).toBe(true);
+    expect(canSendCatalogFirstNudge(baseCatalog({ updated_at: "2026-06-20T10:00:00+00:00" }), 3, "2026-07-15")).toBe(true);
+  });
+
+  it("молчит, если уже был любой пуш, есть запись, пауза, mute, 0 техник или >30 дней", () => {
+    expect(canSendCatalogFirstNudge(baseCatalog({ last_ping: "2026-07-01" }), 2, "2026-07-15")).toBe(false);
+    expect(canSendCatalogFirstNudge(baseCatalog({ last_entry: "2026-07-10" }), 2, "2026-07-15")).toBe(false);
+    expect(canSendCatalogFirstNudge(baseCatalog({ muted: true }), 2, "2026-07-15")).toBe(false);
+    expect(canSendCatalogFirstNudge(baseCatalog({ paused_until: "2026-07-20" }), 2, "2026-07-15")).toBe(false);
+    expect(canSendCatalogFirstNudge(baseCatalog(), 0, "2026-07-15")).toBe(false);
+    expect(canSendCatalogFirstNudge(baseCatalog({ updated_at: "2026-06-01T10:00:00+00:00" }), 2, "2026-07-15")).toBe(false);
   });
 });

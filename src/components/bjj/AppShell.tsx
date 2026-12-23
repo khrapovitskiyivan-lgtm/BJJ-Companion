@@ -15,6 +15,7 @@ import {
   useProfile,
   useProgress,
   useReviewed,
+  useSyncStatus,
 } from "@/lib/bjj/store";
 import { reportPlayer } from "@/lib/bjj/globalStats";
 import { reportTgPlan } from "@/lib/bjj/tgReport";
@@ -68,6 +69,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   const { progress, setProgress } = useProgress();
   const { entries, practiceCount } = useDiary();
   const { reviewed } = useReviewed();
+  const syncStatus = useSyncStatus();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -304,6 +306,17 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
         </div>
       </header>
       <main className={`mx-auto px-4 py-4 ${wide ? "max-w-6xl" : "max-w-xl"}`}>
+        {(!syncStatus.online || (syncStatus.state === "error" && syncStatus.pending)) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mb-3 rounded-xl border border-warning/35 bg-warning-soft px-3 py-2 text-xs font-medium text-warning-ink"
+          >
+            {!syncStatus.online
+              ? "Нет сети - изменения сохраняются на устройстве"
+              : "Нет связи с облаком - сохранено локально, отправим при подключении"}
+          </div>
+        )}
         {showPreviewBanner && (
           <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary-soft px-3.5 py-2.5">
             <p className="min-w-0 text-xs leading-snug text-foreground">
