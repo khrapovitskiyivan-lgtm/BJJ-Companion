@@ -212,7 +212,7 @@ function WelcomeScreen() {
   const slides = [
     {
       icon: BookOpen,
-      title: "346 приёмов и позиций",
+      title: `${TECHNIQUES.length} приёмов и позиций`,
       description: "С механикой, рисками и пререквизитами. От белого до коричневого пояса.",
       accent: "var(--belt-blue)",
     },

@@ -14,7 +14,7 @@ import type { DiaryEntry, PausePeriod, Technique } from "@/lib/bjj/types";
 
 const APP_URL = "https://bjj-companionkhr.vercel.app";
 // ?v=N сбрасывает кэш Telegram при обновлении PDF-инструкции (scripts/build-guide.mjs)
-const GUIDE_URL = APP_URL + "/BJJ-Companion-guide.pdf?v=13";
+const GUIDE_URL = APP_URL + "/BJJ-Companion-guide.pdf?v=14";
 const MSK_MS = 3 * 60 * 60 * 1000;
 const TOTAL_TECHS = TECHNIQUES.length;
 
