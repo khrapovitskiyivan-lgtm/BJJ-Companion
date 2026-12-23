@@ -26,18 +26,27 @@ interface TgBackButton {
   offClick(cb: () => void): void;
 }
 
+interface TgThemeParams {
+  bg_color?: string;
+  secondary_bg_color?: string;
+  header_bg_color?: string;
+}
+
 interface TgWebApp {
   ready(): void;
   expand(): void;
   initData: string;
   initDataUnsafe?: { user?: TgUser; start_param?: string };
+  platform?: string;
   colorScheme?: "light" | "dark";
+  themeParams?: TgThemeParams;
   isExpanded?: boolean;
   HapticFeedback?: HapticFeedbackApi;
   BackButton?: TgBackButton;
   disableVerticalSwipes?(): void;
   requestFullscreen?(): void;
   setHeaderColor?(color: string): void;
+  setBackgroundColor?(color: string): void;
   onEvent?(event: string, cb: () => void): void;
   openTelegramLink?(url: string): void;
 }
@@ -210,22 +219,118 @@ export function getStartParam(): string | null {
 
 // === Тема сессии ===
 // Модульные флаги живут ровно один запуск webview: новая сессия — снова авто.
-let themeSynced = false; // авто-тема из colorScheme уже применена в этом запуске
+let themeSynced = false; // авто-тема уже применена в этом запуске
 let themeManual = false; // пользователь выбрал тему руками — авто молчит до конца сессии
+let lastAppliedAutoTheme: "light" | "dark" | null = null;
+let tgThemeBound = false;
+let domThemeBound = false;
+
+const DARK_CHROME_COLOR = "#060910";
+const LIGHT_CHROME_COLOR = "#f3f4f9";
+
+// Яркость hex-цвета (#rgb или #rrggbb) по формуле YIQ: true = тёмный, false = светлый, null = невалидно.
+export function isDarkHex(hex?: string): boolean | null {
+  if (typeof hex !== "string") return null;
+  const match = hex.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!match) return null;
+  let body = match[1];
+  if (body.length === 3) {
+    body = body[0] + body[0] + body[1] + body[1] + body[2] + body[2];
+  }
+  const r = parseInt(body.slice(0, 2), 16);
+  const g = parseInt(body.slice(2, 4), 16);
+  const b = parseInt(body.slice(4, 6), 16);
+  return (299 * r + 587 * g + 114 * b) / 1000 < 128;
+}
+
+function inRealTelegram(tg: TgWebApp | null): boolean {
+  if (!tg) return false;
+  const hasInitData = typeof tg.initData === "string" && tg.initData.length > 0;
+  const hasPlatform = typeof tg.platform === "string" && tg.platform.length > 0 && tg.platform !== "unknown";
+  return hasInitData || hasPlatform;
+}
+
+function prefersDarkOs(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return !!window.matchMedia?.("(prefers-color-scheme: dark)")?.matches;
+  } catch {
+    return false;
+  }
+}
 
 // Зовётся тумблером темы в шапке: ручной выбор главнее авто до следующего запуска
 export function markThemeManual(): void {
   themeManual = true;
 }
 
+export function isThemeManual(): boolean {
+  return themeManual;
+}
+
+// Приоритет определения темы:
+// 1. Внутри Telegram: яркость themeParams.bg_color -> colorScheme -> системная prefers-color-scheme.
+// 2. Вне Telegram: системная prefers-color-scheme.
+export function detectAutoTheme(): "light" | "dark" {
+  const tg = getTelegram();
+  if (inRealTelegram(tg)) {
+    const byBg = isDarkHex(tg?.themeParams?.bg_color);
+    if (byBg !== null) return byBg ? "dark" : "light";
+    if (tg?.colorScheme === "dark" || tg?.colorScheme === "light") return tg.colorScheme;
+  }
+  return prefersDarkOs() ? "dark" : "light";
+}
+
+// Синхронизация цвета шапки и фона контейнера Telegram Mini App с текущей темой приложения
+export function syncTelegramChromeColors(theme: "light" | "dark"): void {
+  const tg = getTelegram();
+  if (!inRealTelegram(tg)) return;
+  const color = theme === "dark" ? DARK_CHROME_COLOR : LIGHT_CHROME_COLOR;
+  try {
+    tg?.setHeaderColor?.(color);
+  } catch {
+    /* ignore */
+  }
+  try {
+    tg?.setBackgroundColor?.(color);
+  } catch {
+    /* ignore */
+  }
+}
+
 // Инициализация: дождаться SDK → ready/expand/fullscreen → вытащить имя/фото/язык.
 export function initTelegram(apply: (patch: Partial<StyleProfile>) => void): void {
   if (typeof window === "undefined") return;
+
+  const applyAutoIfNeeded = () => {
+    if (themeManual) return;
+    const next = detectAutoTheme();
+    if (!themeSynced || next !== lastAppliedAutoTheme) {
+      themeSynced = true;
+      lastAppliedAutoTheme = next;
+      apply({ theme: next });
+    }
+  };
+
+  if (!domThemeBound) {
+    domThemeBound = true;
+    try {
+      window.matchMedia?.("(prefers-color-scheme: dark)")?.addEventListener?.("change", () => {
+        applyAutoIfNeeded();
+      });
+    } catch {
+      /* ignore */
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") applyAutoIfNeeded();
+    });
+  }
 
   let tries = 0;
   const run = () => {
     const tg = getTelegram();
     if (!tg) {
+      applyAutoIfNeeded();
       if (tries++ < 25) setTimeout(run, 120); // ждём загрузки telegram-web-app.js (~до 3с)
       return;
     }
@@ -246,19 +351,13 @@ export function initTelegram(apply: (patch: Partial<StyleProfile>) => void): voi
       /* ignore */
     }
 
-    // Тема следует за Telegram (день/ночь) один раз на запуск сессии + по событию
-    // themeChanged. Только внутри Telegram: в обычном браузере SDK тоже грузится,
-    // но colorScheme там всегда light — затирал бы тёмную тему web-PWA.
-    // themeSynced: AppShell перемонтируется на каждой навигации и зовёт initTelegram
-    // заново — без флага авто-тема затирала бы ручной выбор при каждом переходе.
-    // Ручной выбор (markThemeManual) держится до конца сессии.
-    if (isTelegram() && !themeSynced) {
-      themeSynced = true;
-      if (tg.colorScheme && !themeManual) apply({ theme: tg.colorScheme });
+    // Тема автоматически следует за Telegram (themeParams.bg_color / colorScheme) и ОС.
+    // Ручной выбор (markThemeManual) держится до конца текущей сессии.
+    applyAutoIfNeeded();
+    if (!tgThemeBound) {
+      tgThemeBound = true;
       tg.onEvent?.("themeChanged", () => {
-        if (themeManual) return;
-        const cs = getTelegram()?.colorScheme;
-        if (cs) apply({ theme: cs });
+        applyAutoIfNeeded();
       });
     }
 

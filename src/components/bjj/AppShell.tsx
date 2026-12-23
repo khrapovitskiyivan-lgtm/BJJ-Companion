@@ -30,7 +30,15 @@ import {
 import { track } from "@/lib/bjj/telemetry";
 import { TECH_BY_ID } from "@/lib/bjj/data";
 import { markDeepLinkTech, techniqueFromStartParam } from "@/lib/bjj/share";
-import { initTelegram, haptic, markThemeManual, isTelegram, getStartParam, syncTelegramBackButton } from "@/lib/telegram";
+import {
+  initTelegram,
+  haptic,
+  markThemeManual,
+  isTelegram,
+  getStartParam,
+  syncTelegramBackButton,
+  syncTelegramChromeColors,
+} from "@/lib/telegram";
 import { Moon, Sun, Settings } from "lucide-react";
 
 // Переход по ссылке на карточку из поста канала: один раз за запуск webview
@@ -83,6 +91,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
   useEffect(() => {
     if (!hydrated) return;
     document.documentElement.classList.toggle("dark", profile.theme === "dark");
+    syncTelegramChromeColors(profile.theme);
   }, [profile.theme, hydrated]);
 
   // Ловим код приглашения партнёра сразу при запуске - ДО гейта/онбординга, пока

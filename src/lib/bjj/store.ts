@@ -2,7 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 import type { DiaryEntry, ProgressStatus, StyleProfile } from "./types";
 import { supabase } from "@/lib/supabase";
-import { getTelegram, isTelegram } from "@/lib/telegram";
+import { detectAutoTheme, getTelegram, isTelegram, isThemeManual } from "@/lib/telegram";
 import { CONSENT_VERSION, hasConsent } from "./consent";
 import {
   extractSyncableProfile,
@@ -96,9 +96,15 @@ export function useProfile() {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    // merge с дефолтом: у старых профилей могут отсутствовать новые поля (locale и т.п.)
-    const initial =
-      profileSnapshot ?? { ...DEFAULT_PROFILE, ...readJSON<Partial<StyleProfile>>(PROFILE_KEY, {}) };
+    // merge с дефолтом: у старых профилей могут отсутствовать новые поля (locale и т.п.).
+    // На первом запуске сессии тема определяется автоматически (Telegram/ОС),
+    // чтобы старый light из localStorage не перебивал ночной режим.
+    const initial: StyleProfile =
+      profileSnapshot ?? {
+        ...DEFAULT_PROFILE,
+        ...readJSON<Partial<StyleProfile>>(PROFILE_KEY, {}),
+        ...(!isThemeManual() ? { theme: detectAutoTheme() } : {}),
+      };
     profileSnapshot = initial;
     setProfile(initial);
     setHydrated(true);
