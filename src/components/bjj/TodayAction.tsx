@@ -10,14 +10,14 @@ import type { Insight, InsightKind } from "@/lib/bjj/insights";
 // Блок «3 минуты сегодня»: герой = primaryAction, ниже — раскрытие «что ещё».
 // Консолидирует прежние реко-блоки в одно ранжированное действие.
 
-const CTA: Record<InsightKind, string> = {
+  const CTA: Record<InsightKind, string> = {
   "starter-set": "Открыть набор",
   "return-after-pause": "Повторить за 3 минуты",
-  "cold-start": "Записать тренировку",
+  "cold-start": "Был на ковре сегодня (в 1 тап)",
   "catcher-defense": "Разобрать защиту",
   "review-shown": "Разобрать показанное",
   "repeat-stale": "Повторить",
-  plan: "Записать тренировку",
+  plan: "Был на ковре сегодня (в 1 тап)",
   "learn-next": "Открыть",
 };
 
@@ -29,7 +29,13 @@ function linkProps(ins: Insight) {
   return { to: "/diary" as const, search: { add: true } };
 }
 
-export function TodayAction({ insights }: { insights: Insight[] }) {
+export function TodayAction({
+  insights,
+  onQuickLog,
+}: {
+  insights: Insight[];
+  onQuickLog?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const primary = insights[0] ?? null;
   const rest = insights.slice(1);
@@ -53,13 +59,28 @@ export function TodayAction({ insights }: { insights: Insight[] }) {
             <TechniqueRow technique={heroTech} inset />
           </div>
         )}
-        <Link
-          {...linkProps(primary)}
-          onClickCapture={() => track("insight_click", primary.kind)}
-          className={buttonClass("primary", "md", "w-full")}
-        >
-          {CTA[primary.kind]}
-        </Link>
+        {onQuickLog && (primary.kind === "cold-start" || primary.kind === "plan") ? (
+          <button
+            type="button"
+            onClick={() => {
+              track("insight_click", primary.kind);
+              onQuickLog();
+            }}
+            className={buttonClass("primary", "md", "w-full")}
+          >
+            {CTA[primary.kind]}
+          </button>
+        ) : (
+          <Link
+            {...linkProps(primary)}
+            onClickCapture={() => track("insight_click", primary.kind)}
+            className={buttonClass("primary", "md", "w-full")}
+          >
+            {primary.kind === "cold-start" || primary.kind === "plan"
+              ? "Записать тренировку"
+              : CTA[primary.kind]}
+          </Link>
+        )}
       </section>
 
       {rest.length > 0 && (

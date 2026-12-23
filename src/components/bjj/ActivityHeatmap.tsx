@@ -26,11 +26,11 @@ function weekWord(n: number): string {
 }
 
 const VERDICT_LABEL: Record<string, string> = {
-  under: "план не выполнен",
-  met: "план выполнен",
-  over: "план перевыполнен",
-  on_track: "идёшь по плану",
-  behind: "отстаёшь от плана",
+  under: "темп ниже ориентира",
+  met: "ориентир недели выполнен",
+  over: "сверх ориентира",
+  on_track: "идёшь в темпе",
+  behind: "до ориентира чуть не хватило",
 };
 
 export function ActivityHeatmap({
@@ -148,17 +148,14 @@ export function ActivityHeatmap({
               const inMonth = day.getMonth() === view.m;
               const isToday = key === dayKey(today);
               const overPlan = st?.overDates.has(key) ?? false;
-              const ratio = count > 0 ? Math.max(0.35, count / max) : 0;
-              const bg =
-                count === 0
-                  ? "var(--color-muted)"
-                  : `color-mix(in oklab, var(--color-primary) ${Math.round(ratio * 100)}%, var(--color-muted))`;
-              // При низкой интенсивности в тёмной теме ячейка остаётся тёмной — нужен светлый текст (text-foreground)
+              const ratio = count > 0 ? count / max : 0;
+              const tier = count === 0 ? 0 : ratio <= 0.35 ? 1 : ratio <= 0.55 ? 2 : ratio <= 0.8 ? 3 : 4;
+              const bg = tier === 0 ? "var(--color-muted)" : `var(--hm-${tier})`;
               const textCls =
-                count === 0
+                tier === 0
                   ? "text-muted-foreground"
-                  : ratio < 0.6
-                    ? "font-semibold text-foreground dark:text-foreground"
+                  : tier <= 2
+                    ? "font-semibold text-foreground"
                     : "font-semibold text-primary-foreground";
               return (
                 <div
@@ -184,7 +181,7 @@ export function ActivityHeatmap({
                 {st && !st.future && (
                   <>
                     <span
-                      className={`text-[10px] tabular-nums ${st.closed && st.missed > 0 ? "text-muted-foreground" : st.over > 0 ? "font-semibold" : st.closed ? "font-semibold text-primary" : "text-muted-foreground"}`}
+                      className={`text-[11px] tabular-nums ${st.closed && st.missed > 0 ? "text-muted-foreground" : st.over > 0 ? "font-semibold" : st.closed ? "font-semibold text-primary" : "text-muted-foreground"}`}
                       style={st.over > 0 ? { color: "var(--brand-gold-ink)" } : undefined}
                     >
                       {st.over > 0 ? `+${st.over}` : `${Math.min(st.done, st.quota)}/${st.quota}`}

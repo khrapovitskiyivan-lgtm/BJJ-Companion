@@ -64,7 +64,7 @@ const STATUS_ICON = { not_started: Circle, in_progress: CircleDot, done: Check }
 const STATUS_COLOR: Record<ProgressStatus, string> = {
   not_started: "var(--status-idle)",
   in_progress: "var(--status-progress)",
-  done: "var(--status-done)",
+  done: "var(--status-done-ink)",
 };
 const STATUS_LABEL: Record<ProgressStatus, string> = {
   not_started: "Не начато",
@@ -392,15 +392,49 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
         </Link>
       )}
 
+      {/* Компактная не-sticky строка быстрых якорей по секциям карточки */}
+      <nav aria-label="Разделы карточки" className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
+        {(videoId || true) && (
+          <a href="#sec-video" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+            Видео
+          </a>
+        )}
+        {content?.mechanics && (
+          <a href="#sec-mechanics" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+            Механика
+          </a>
+        )}
+        {content?.mistakes && (
+          <a href="#sec-mistakes" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+            Ошибки
+          </a>
+        )}
+        {content?.drills && (
+          <a href="#sec-drills" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+            Дриллы
+          </a>
+        )}
+        {(content?.counters || counterTechs.length > 0) && (
+          <a href="#sec-counters" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+            Контры
+          </a>
+        )}
+        <a href="#sec-links" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+          Связи
+        </a>
+      </nav>
+
       {/* Под описанием: видео-разбор Bunny (если снято) или тихий крючок «нужен видео-разбор».
           Демо-фаза: любое снятое видео открыто всем. Фаза 1 монетизации подключит здесь замок:
           videoId && (videoAccess === "demo" || userIsPro) ? VideoBlock : videoId ? Paywall : Prompt. */}
-      {videoId && <VideoBlock videoId={videoId} title={tech.nameRu} />}
-      {/* Видео с тренировок из канала тренера; заглушка «снимаем разборы» — только если нет ничего */}
-      <ChannelVideos
-        techniqueId={tech.id}
-        fallback={!videoId && <VideoInterestPrompt techniqueId={tech.id} />}
-      />
+      <div id="sec-video" className="scroll-mt-20 space-y-4">
+        {videoId && <VideoBlock videoId={videoId} title={tech.nameRu} />}
+        {/* Видео с тренировок из канала тренера; заглушка «снимаем разборы» — только если нет ничего */}
+        <ChannelVideos
+          techniqueId={tech.id}
+          fallback={!videoId && <VideoInterestPrompt techniqueId={tech.id} />}
+        />
+      </div>
 
       {/* Личные заметки — сразу после описания/видео: свои детали ценнее справочных */}
       <NotesSection techniqueId={tech.id} />
@@ -460,20 +494,28 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
       {!content && <div className="h-48 animate-pulse rounded-2xl bg-muted" aria-hidden />}
       {content && (
         <>
-          <MechanismSection html={content.mechanics} techId={tech.id} />
+          <div id="sec-mechanics" className="scroll-mt-20">
+            <MechanismSection html={content.mechanics} techId={tech.id} />
+          </div>
           <InsightSection html={content.keyPoints} techId={tech.id} />
-          <WarningSection html={content.mistakes} techId={tech.id} />
-          <PracticeSection html={content.drills} techId={tech.id} />
+          <div id="sec-mistakes" className="scroll-mt-20">
+            <WarningSection html={content.mistakes} techId={tech.id} />
+          </div>
+          <div id="sec-drills" className="scroll-mt-20">
+            <PracticeSection html={content.drills} techId={tech.id} />
+          </div>
         </>
       )}
 
       {/* Защита и контры: если эту технику делают против тебя */}
-      <CounterSection
-        html={content?.counters}
-        counterTechs={counterTechs}
-        techId={tech.id}
-        showSituationsLink={isAttackGroup && (Boolean(content?.counters) || counterTechs.length > 0)}
-      />
+      <div id="sec-counters" className="scroll-mt-20">
+        <CounterSection
+          html={content?.counters}
+          counterTechs={counterTechs}
+          techId={tech.id}
+          showSituationsLink={isAttackGroup && (Boolean(content?.counters) || counterTechs.length > 0)}
+        />
+      </div>
 
       {/* Для позиций — быстрый переход в «Что если» */}
       {inSituations && (
@@ -500,6 +542,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
       )}
 
       {/* 3 понятных списка связей вместо 6 пересекающихся */}
+      <div id="sec-links" className="scroll-mt-20 space-y-4">
       <RelatedList
         title="Сначала изучи"
         items={resolve(tech.prerequisites)}
@@ -531,6 +574,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
         ]}
         highlightId={step?.id}
       />
+      </div>
     </GlossaryProvider>
   );
 }

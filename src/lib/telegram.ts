@@ -92,7 +92,11 @@ export function haptic(style: HapticStyle = "light"): void {
     }
   }
   if (typeof navigator !== "undefined" && navigator.vibrate) {
-    navigator.vibrate(style === "heavy" ? 30 : style === "medium" ? 18 : 10);
+    try {
+      navigator.vibrate(style === "heavy" ? 30 : style === "medium" ? 18 : 10);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -106,7 +110,43 @@ export function hapticSuccess(): void {
       /* ignore */
     }
   }
-  if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate([10, 40, 15]);
+  if (typeof navigator !== "undefined" && navigator.vibrate) {
+    try {
+      navigator.vibrate([10, 40, 15]);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export function hapticSelection(): void {
+  const hf = getTelegram()?.HapticFeedback;
+  if (hf?.selectionChanged) {
+    try {
+      hf.selectionChanged();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export function hapticNotify(type: "warning" | "error"): void {
+  const hf = getTelegram()?.HapticFeedback;
+  if (hf?.notificationOccurred) {
+    try {
+      hf.notificationOccurred(type);
+      return;
+    } catch {
+      /* ignore */
+    }
+  }
+  if (typeof navigator !== "undefined" && navigator.vibrate) {
+    try {
+      navigator.vibrate([15, 35, 15]);
+    } catch {
+      /* ignore */
+    }
+  }
 }
 
 // Надёжное получение пользователя: три способа + кэш (как в bjj-map).

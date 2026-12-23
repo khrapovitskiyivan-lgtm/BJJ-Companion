@@ -16,8 +16,9 @@ export function SplashScreen() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (sessionStorage.getItem(SESSION_KEY)) return; // уже показывали в этой сессии
-    // При переходе по диплинку (из поста канала, инвайта и т.п.) не задерживаем 4-секундной заставкой
-    if (getStartParam() !== null) {
+    // При переходе по диплинку или включённом reduced-motion не показываем видео-заставку
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (getStartParam() !== null || reduced) {
       try {
         sessionStorage.setItem(SESSION_KEY, "1");
       } catch {
@@ -26,10 +27,8 @@ export function SplashScreen() {
       return;
     }
     setShow(true);
-    // Заставка ~4с. Приложение монтируется ПОД оверлеем и всё это время греет данные
-    // (гидратация профиля/прогресса + облачная синхронизация Supabase, до 3с) — к снятию
-    // заставки экран уже наполнен.
-    const t = setTimeout(dismiss, 4000);
+    // Короткая заставка (~1.8с) без затяжного ожидания на холодном старте.
+    const t = setTimeout(dismiss, 1800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -83,7 +82,8 @@ export function SplashScreen() {
       />
       <button
         onClick={dismiss}
-        className="absolute bottom-6 right-6 rounded-full border border-white/25 bg-black/40 px-4 py-2 text-xs font-medium text-white/90 backdrop-blur transition hover:bg-black/60"
+        style={{ bottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))" }}
+        className="absolute right-6 rounded-full border border-white/25 bg-black/40 px-4 py-2 text-xs font-medium text-white/90 backdrop-blur transition hover:bg-black/60"
       >
         Пропустить
       </button>

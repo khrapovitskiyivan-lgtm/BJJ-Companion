@@ -32,7 +32,9 @@ export function BottomNav() {
             <li key={it.to}>
               <Link
                 to={it.to}
-                onClick={() => haptic("light")}
+                onClick={() => {
+                  if (!active) haptic("light");
+                }}
                 className="flex flex-col items-center gap-1 rounded-lg py-2.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 style={{ color: active ? "var(--color-primary)" : "var(--color-muted-foreground)" }}
               >

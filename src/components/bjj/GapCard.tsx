@@ -94,7 +94,7 @@ export function GapCard({
   const next = onTrack ? [] : nextForStyle(TECHNIQUES, progress, belt, aspiration, 3);
 
   return (
-    <section className="rounded-2xl border border-ring/50 bg-primary/5 p-4">
+    <section className="rounded-2xl border border-ring/50 bg-primary-soft p-4">
       <h2 className="mb-2 flex items-center gap-1.5 text-sm font-semibold">
         <Compass className="h-4 w-4 text-primary" />
         Хочешь и тренируешь

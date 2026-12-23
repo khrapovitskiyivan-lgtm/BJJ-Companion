@@ -60,11 +60,13 @@ export function EntryRewardSheet({
   reward,
   techniqueIds,
   xp,
+  onAddDetails,
   onClose,
 }: {
   reward: EntryReward;
   techniqueIds: number[];
   xp?: EntryXpReward;
+  onAddDetails?: () => void;
   onClose: () => void;
 }) {
   const { week, stat, defense } = reward;
@@ -251,6 +253,12 @@ export function EntryRewardSheet({
             В отработку
           </Link>
         </div>
+      )}
+
+      {techniqueIds.length === 0 && onAddDetails && (
+        <Button variant="soft" size="md" onClick={onAddDetails} className="w-full">
+          + Добавить техники и заметку
+        </Button>
       )}
 
       <Button variant="primary" size="lg" onClick={onClose} className="w-full">

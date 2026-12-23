@@ -241,11 +241,12 @@ export function useDiary() {
     publishDiary(next);
   }, []);
 
-  const addEntry = useCallback((entry: Omit<DiaryEntry, "id">) => {
+  const addEntry = useCallback((entry: Omit<DiaryEntry, "id">): string => {
     const base = diarySnapshot ?? [];
     // Уникальный id без коллизий при удалении и повторном добавлении в ту же дату
     const id = `${entry.date}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     publishDiary([{ ...entry, id }, ...base]);
+    return id;
   }, []);
 
   const updateEntry = useCallback((id: string, patch: Partial<Omit<DiaryEntry, "id">>) => {

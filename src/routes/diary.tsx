@@ -13,7 +13,7 @@ import { topCatchers, defensesFor } from "@/lib/bjj/caught";
 import { track } from "@/lib/bjj/telemetry";
 import { useDiary, useProfile, useProgress, useReviewed } from "@/lib/bjj/store";
 import { matchesTechniqueQuery } from "@/lib/bjj/workout";
-import { hapticSuccess } from "@/lib/telegram";
+import { hapticSelection, hapticSuccess } from "@/lib/telegram";
 import { TECHNIQUES, TECH_BY_ID } from "@/lib/bjj/data";
 import { BELT_ORDER, GROUP_LABEL } from "@/lib/bjj/constants";
 import type { Group, Intensity, StruggleTag, Technique } from "@/lib/bjj/types";
@@ -33,6 +33,38 @@ import {
 } from "lucide-react";
 
 const MAX_ROUNDS = 20;
+const DRAFT_KEY = "bjj.diaryDraft.v1";
+
+interface DiaryDraft {
+  date?: string;
+  picked: number[];
+  note: string;
+  caught: number[];
+  intensity: Intensity | null;
+  wellbeing: number | null;
+  rounds: number;
+  injury: string;
+  struggle: StruggleTag | null;
+}
+
+function readDraft(): DiaryDraft | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(DRAFT_KEY);
+    return raw ? (JSON.parse(raw) as DiaryDraft) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearDraft(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
 
 const INTENSITY: { key: Intensity; label: string }[] = [
   { key: "light", label: "Лёгкая" },
@@ -46,10 +78,11 @@ const WELLBEING = [0x1f623, 0x1f615, 0x1f610, 0x1f642, 0x1f604].map((c) => Strin
 const QUICK_CAUGHT_IDS = [42, 30, 31, 34, 32, 39];
 
 export const Route = createFileRoute("/diary")({
-  // ?add=true — сразу открытая форма новой записи; ?techs=1,2 — предзаполненные техники из WorkoutRunner
-  validateSearch: (search: Record<string, unknown>): { add?: boolean; techs?: string } => ({
+  // ?add=true — форма новой записи; ?techs=1,2 — из WorkoutRunner; ?edit=id — дозаполнить 1-тап запись
+  validateSearch: (search: Record<string, unknown>): { add?: boolean; techs?: string; edit?: string } => ({
     add: search.add ? true : undefined,
     techs: typeof search.techs === "string" && search.techs ? search.techs : undefined,
+    edit: typeof search.edit === "string" && search.edit ? search.edit : undefined,
   }),
   component: DiaryPage,
 });
@@ -73,7 +106,9 @@ function Diary() {
     reward: EntryReward;
     techniqueIds: number[];
     xp: EntryXpReward;
+    entryId?: string;
   } | null>(null);
+  const [savedToast, setSavedToast] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -96,6 +131,7 @@ function Diary() {
   const [caughtOpen, setCaughtOpen] = useState(false);
 
   const resetForm = () => {
+    clearDraft();
     setPicked([]);
     setNote("");
     setQuery("");
@@ -113,34 +149,35 @@ function Diary() {
     setEditingId(null);
   };
 
-  // Открыть форму для новой записи (чистые поля, дата - сегодня в локальном времени)
-  const startAdd = (source: "btn" | "empty" | "link" = "btn") => {
+  // Открыть форму для новой записи (подхватывает черновик, если он непустой)
+  const startAdd = (source: "btn" | "empty" | "link" = "btn", restoreDraft = true) => {
     track("diary_form_open", source);
+    const draft = restoreDraft ? readDraft() : null;
     setEditingId(null);
-    setPicked([]);
-    setNote("");
+    setPicked(draft?.picked ?? []);
+    setNote(draft?.note ?? "");
     setQuery("");
-    setCaught([]);
+    setCaught(draft?.caught ?? []);
     setCaughtQuery("");
-    setIntensity(null);
-    setWellbeing(null);
-    setRounds(0);
-    setInjury("");
-    setStruggle(null);
+    setIntensity(draft?.intensity ?? null);
+    setWellbeing(draft?.wellbeing ?? null);
+    setRounds(draft?.rounds ?? 0);
+    setInjury(draft?.injury ?? "");
+    setStruggle(draft?.struggle ?? null);
     setOpenGroup(null);
-    setDetailsOpen(false);
-    setCaughtOpen(entries.length > 0);
-    setDate(dayKey(new Date()));
+    setDetailsOpen(Boolean(draft?.intensity || draft?.wellbeing || draft?.rounds || draft?.injury));
+    setCaughtOpen(entries.length > 0 || Boolean(draft?.caught?.length));
+    setDate(draft?.date || dayKey(new Date()));
     setConfirmDelete(null);
     setAdding(true);
   };
 
-  const { add, techs } = Route.useSearch();
+  const { add, techs, edit } = Route.useSearch();
   const navigate = Route.useNavigate();
-  // Вход с ?add (и опционально ?techs=1,2 из WorkoutRunner): открыть форму и вычистить параметры
+  // Вход с ?add (и опционально ?techs=1,2 из WorkoutRunner) или ?edit=<id>
   useEffect(() => {
     if (add) {
-      startAdd("link");
+      startAdd("link", !techs);
       if (techs) {
         const ids = techs
           .split(",")
@@ -151,6 +188,40 @@ function Diary() {
       navigate({ search: {}, replace: true });
     }
   }, [add, techs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (edit && hydrated) {
+      const target = entries.find((e) => e.id === edit);
+      if (target) startEdit(target);
+      navigate({ search: {}, replace: true });
+    }
+  }, [edit, hydrated, entries]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Автосохранение черновика новой записи в localStorage (не мешает редактированию)
+  useEffect(() => {
+    if (!adding || editingId) return;
+    const hasContent =
+      picked.length > 0 ||
+      note.trim().length > 0 ||
+      caught.length > 0 ||
+      intensity !== null ||
+      wellbeing !== null ||
+      rounds > 0 ||
+      injury.trim().length > 0 ||
+      struggle !== null;
+    try {
+      if (hasContent) {
+        window.localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ date, picked, note, caught, intensity, wellbeing, rounds, injury, struggle }),
+        );
+      } else {
+        window.localStorage.removeItem(DRAFT_KEY);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [adding, editingId, date, picked, note, caught, intensity, wellbeing, rounds, injury, struggle]);
 
   // Открыть форму на редактирование существующей записи
   const startEdit = (e: (typeof entries)[number]) => {
@@ -215,7 +286,7 @@ function Diary() {
     ).slice(0, 6);
   }, [caughtQuery, caught]);
 
-  // Быстрые чипы: недавние техники из дневника + техники «в процессе» (до 6)
+  // Быстрые чипы: недавние из дневника + «в процессе» + «изучено» (в конец, до 6)
   const quickTechs = useMemo(() => {
     const ids: number[] = [];
     const push = (id: number) => {
@@ -226,6 +297,9 @@ function Diary() {
     }
     for (const [k, st] of Object.entries(progress)) {
       if (st === "in_progress") push(Number(k));
+    }
+    for (const [k, st] of Object.entries(progress)) {
+      if (st === "done") push(Number(k));
     }
     return ids.slice(0, 6).map((id) => TECH_BY_ID[id]);
   }, [entries, progress, picked]);
@@ -255,9 +329,12 @@ function Diary() {
     };
     if (editingId) {
       updateEntry(editingId, payload);
+      setSavedToast(true);
+      setTimeout(() => setSavedToast(false), 2500);
     } else {
       // показанное для разбора: без изученных (done не нуждается в разборе)
       const shownIds = picked.filter((id) => (progress[id] ?? "not_started") !== "done");
+      const entryId = addEntry(payload);
       // награда считается на данных «до»: entries и progress ещё не обновлены
       setReward({
         reward: computeEntryReward({
@@ -278,8 +355,8 @@ function Diary() {
           belt: profile.belt,
           reviewed,
         }),
+        entryId,
       });
-      addEntry(payload);
       track("entry_saved");
       if (caught.length > 0) track("caught_logged");
       if (struggleOut) track("struggle_logged", struggleOut);
@@ -296,31 +373,39 @@ function Diary() {
   const quickSaveToday = () => {
     const today = new Date();
     const payload = { date: dayKey(today), techniqueIds: [] as number[] };
-    setReward({
-      reward: computeEntryReward({
-        entriesBefore: entries,
-        entry: payload,
-        progressBefore: progress,
-        techniques: TECHNIQUES,
-        frequency: profile.frequency,
-        pauses: profile.pauses,
-        today,
-      }),
-      techniqueIds: [],
-      xp: computeEntryXpReward({
-        entriesBefore: entries,
-        entry: payload,
-        progressBefore: progress,
-        techniques: TECHNIQUES,
-        belt: profile.belt,
-        reviewed,
-      }),
+    const rewardData = computeEntryReward({
+      entriesBefore: entries,
+      entry: payload,
+      progressBefore: progress,
+      techniques: TECHNIQUES,
+      frequency: profile.frequency,
+      pauses: profile.pauses,
+      today,
     });
-    addEntry(payload);
+    const xpData = computeEntryXpReward({
+      entriesBefore: entries,
+      entry: payload,
+      progressBefore: progress,
+      techniques: TECHNIQUES,
+      belt: profile.belt,
+      reviewed,
+    });
+    const entryId = addEntry(payload);
+    setReward({
+      reward: rewardData,
+      techniqueIds: [],
+      xp: xpData,
+      entryId,
+    });
     track("entry_saved");
     hapticSuccess();
     resetForm();
   };
+
+  const loggedToday = useMemo(() => {
+    const todayIso = dayKey(new Date());
+    return entries.some((e) => e.date === todayIso);
+  }, [entries]);
 
   // Топ сабмишенов, на которые ловили за последние 30 дней, с прямым выходом на защиты
   const topCaught = useMemo(() => {
@@ -340,13 +425,30 @@ function Diary() {
         className="px-1"
         action={
           !adding && (
-            <Button variant="primary" size="md" onClick={() => startAdd("btn")}>
-              <Plus className="h-4 w-4" />
-              Записать
-            </Button>
+            <div className="flex items-center gap-1.5">
+              {hydrated && entries.length > 0 && !loggedToday && (
+                <Button variant="soft" size="sm" onClick={quickSaveToday}>
+                  Был сегодня
+                </Button>
+              )}
+              <Button variant="primary" size="md" onClick={() => startAdd("btn")}>
+                <Plus className="h-4 w-4" />
+                Записать
+              </Button>
+            </div>
           )
         }
       />
+
+      {savedToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl bg-success-soft px-3.5 py-2 text-xs font-medium text-status-done-ink"
+        >
+          Изменения сохранены
+        </div>
+      )}
 
       {/* Календарь месяца: записи дневника + план от частоты из профиля */}
       {hydrated && entries.length > 0 && (
@@ -399,6 +501,16 @@ function Diary() {
           reward={reward.reward}
           techniqueIds={reward.techniqueIds}
           xp={reward.xp}
+          onAddDetails={
+            reward.entryId && reward.techniqueIds.length === 0
+              ? () => {
+                  const id = reward.entryId!;
+                  setReward(null);
+                  const target = entries.find((e) => e.id === id);
+                  if (target) startEdit(target);
+                }
+              : undefined
+          }
           onClose={() => setReward(null)}
         />
       )}
@@ -691,7 +803,10 @@ function Diary() {
                   <span className="inline-flex items-center rounded-lg border border-border bg-background">
                     <button
                       type="button"
-                      onClick={() => setRounds((r) => Math.max(0, r - 1))}
+                      onClick={() => {
+                        hapticSelection();
+                        setRounds((r) => Math.max(0, r - 1));
+                      }}
                       disabled={rounds <= 0}
                       className="grid h-9 w-9 place-items-center rounded-l-lg text-muted-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-40"
                       aria-label="Меньше раундов"
@@ -703,7 +818,10 @@ function Diary() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setRounds((r) => Math.min(MAX_ROUNDS, r + 1))}
+                      onClick={() => {
+                        hapticSelection();
+                        setRounds((r) => Math.min(MAX_ROUNDS, r + 1));
+                      }}
                       disabled={rounds >= MAX_ROUNDS}
                       className="grid h-9 w-9 place-items-center rounded-r-lg text-muted-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-40"
                       aria-label="Больше раундов"
@@ -823,13 +941,13 @@ function Diary() {
                         deleteEntry(e.id);
                         setConfirmDelete(null);
                       }}
-                      className="min-h-9 rounded-xl border border-destructive/35 px-2.5 py-1 font-medium text-destructive hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="min-h-10 rounded-xl border border-destructive/35 px-3 py-1 font-medium text-destructive hover:bg-destructive-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Да
                     </button>
                     <button
                       onClick={() => setConfirmDelete(null)}
-                      className="min-h-9 rounded-xl border border-border px-2.5 py-1 font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="min-h-10 rounded-xl border border-border px-3 py-1 font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Нет
                     </button>

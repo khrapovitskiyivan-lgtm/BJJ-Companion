@@ -41,7 +41,7 @@ export function buttonClass(
   className?: string,
 ) {
   return cn(
-    "inline-flex items-center justify-center rounded-xl font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex items-center justify-center rounded-xl font-medium transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
     BUTTON_VARIANT[variant],
     BUTTON_SIZE[size],
     className,
@@ -102,6 +102,38 @@ export function IconButton({
 
 // ---- Шторка ----------------------------------------------------------------
 // Одно окно на всё приложение: снизу на телефоне, по центру на широком экране.
+// iOS-safe счётчик вложенных шторок (AvatarMenu -> AuthModal / SupportSheet)
+let openSheetCount = 0;
+let savedScrollY = 0;
+
+function lockBodyScroll(): void {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  if (openSheetCount === 0) {
+    savedScrollY = window.scrollY;
+    const s = document.body.style;
+    s.position = "fixed";
+    s.top = `-${savedScrollY}px`;
+    s.left = "0";
+    s.right = "0";
+    s.width = "100%";
+  }
+  openSheetCount++;
+}
+
+function unlockBodyScroll(): void {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  openSheetCount = Math.max(0, openSheetCount - 1);
+  if (openSheetCount === 0) {
+    const s = document.body.style;
+    s.position = "";
+    s.top = "";
+    s.left = "";
+    s.right = "";
+    s.width = "";
+    window.scrollTo(0, savedScrollY);
+  }
+}
+
 // Бэкдроп, Esc, скролл тела и крестик — здесь, чтобы не разъезжались по копиям.
 export function Sheet({
   kicker,
@@ -119,7 +151,11 @@ export function Sheet({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    lockBodyScroll();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      unlockBodyScroll();
+    };
   }, [onClose]);
 
   return (
@@ -134,7 +170,7 @@ export function Sheet({
         onClick={onClose}
       />
 
-      <div className="relative z-10 flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-border bg-background shadow-2xl dark:border-white/15 dark:bg-card sm:rounded-3xl">
+      <div className="relative z-10 flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-border bg-popover text-popover-foreground shadow-2xl sm:rounded-3xl">
         {/* Индикатор свайпа мобильной шторки */}
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" aria-hidden="true" />
         <div className="flex items-center gap-4 border-b border-border p-4">
@@ -158,7 +194,7 @@ export function Sheet({
           </IconButton>
         </div>
 
-        <div className="flex-1 space-y-5 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
+        <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">{children}</div>
       </div>
     </div>
   );

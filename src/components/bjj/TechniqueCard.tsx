@@ -3,6 +3,7 @@ import type { Technique, ProgressStatus } from "@/lib/bjj/types";
 import { BELT_LABEL, GROUP_LABEL } from "@/lib/bjj/constants";
 import { Check, Circle, CircleDot, X } from "lucide-react";
 import { Badge } from "@/components/bjj/ui";
+import { haptic } from "@/lib/telegram";
 
 // === TECHNIQUE CARD ===
 const STATUS_ICON = {
@@ -14,7 +15,7 @@ const STATUS_ICON = {
 const STATUS_COLOR: Record<ProgressStatus, string> = {
   not_started: "var(--status-idle)",
   in_progress: "var(--status-progress)",
-  done: "var(--status-done)",
+  done: "var(--status-done-ink)",
 };
 
 const STATUS_LABEL: Record<ProgressStatus, string> = {
@@ -125,9 +126,10 @@ export function TechniqueCard({
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              haptic("medium");
               onCycleStatus(technique.id);
             }}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 transition active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{ borderColor: STATUS_COLOR[status], color: STATUS_COLOR[status] }}
           >
             <Icon className="h-4 w-4" strokeWidth={2.4} />

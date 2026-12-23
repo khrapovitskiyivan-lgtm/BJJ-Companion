@@ -67,13 +67,13 @@ export function ProgressSheet({ onClose }: { onClose: () => void }) {
                   />
                   <span className="font-medium">{BELT_LABEL[belt]}</span>
                 </div>
-                <span className="text-muted-foreground">
+                <span className="tabular-nums text-muted-foreground">
                   {done}/{total} · {pct}%
                 </span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <div
-                  className="h-full rounded-full transition-all duration-500"
+                  className={`h-full rounded-full transition-[width] duration-500 ${belt === "white" ? "belt-white-outline" : ""}`}
                   style={{
                     width: `${pct}%`,
                     background: `var(--belt-${belt})`,

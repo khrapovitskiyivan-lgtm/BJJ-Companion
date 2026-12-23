@@ -86,12 +86,12 @@
   --primary-soft: oklch(0.94 0.025 276.5);
   /* Золото: заливка на цветном/тёмном фоне; ink для текста и иконок на светлом */
   --brand-gold: oklch(0.713 0.108 78.7);
-  --brand-gold-ink: oklch(0.54 0.11 78.7);
+  --brand-gold-ink: oklch(0.47 0.115 78.7);
   --secondary: oklch(0.95 0.015 275);
   --secondary-foreground: oklch(0.25 0.03 276);
   --muted: oklch(0.935 0.012 275);
   --muted-foreground: oklch(0.48 0.02 276);
-  --accent: oklch(0.93 0.04 79);
+  --accent: oklch(0.95 0.032 79);
   --accent-foreground: oklch(0.35 0.06 70);
 
   /* Семантические статусы с контрастом WCAG AA (>= 4.5:1) */
@@ -125,7 +125,11 @@
   --status-done-ink: oklch(0.49 0.14 155);
   --success-soft: oklch(0.95 0.03 155);
   --status-progress: oklch(0.5 0.12 276.5);
-  --status-idle: oklch(0.85 0.01 275);
+  --status-idle: oklch(0.58 0.014 275);
+  --hm-1: oklch(0.87 0.04 276.5);
+  --hm-2: oklch(0.75 0.07 276.5);
+  --hm-3: oklch(0.46 0.105 276.5);
+  --hm-4: var(--primary);
 
   /* Интерактивная карта /map: холст и 10 групп техник (WCAG AA >= 5.9:1 на белой карточке) */
   --map-bg: oklch(0.962 0.008 270);
@@ -194,7 +198,11 @@
   --status-done-ink: oklch(0.76 0.14 155);
   --success-soft: oklch(0.26 0.055 155);
   --status-progress: oklch(0.72 0.12 274);
-  --status-idle: oklch(0.42 0.01 270);
+  --status-idle: oklch(0.58 0.015 270);
+  --hm-1: oklch(0.29 0.035 274);
+  --hm-2: oklch(0.39 0.06 274);
+  --hm-3: oklch(0.64 0.10 274);
+  --hm-4: var(--primary);
 
   /* Интерактивная карта /map: OLED-холст и 10 групп техник (контраст >= 6.7:1 на тёмной карточке) */
   --map-bg: oklch(0.115 0.014 260);
@@ -262,6 +270,31 @@
 input[type="search"]::-webkit-search-cancel-button {
   -webkit-appearance: none;
   appearance: none;
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+button,
+a,
+[role="button"],
+[role="tab"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+.belt-white-outline {
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 18%);
+}
+.dark .belt-white-outline {
+  box-shadow: none;
 }
 
 .no-scrollbar {

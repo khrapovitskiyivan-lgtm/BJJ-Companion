@@ -109,7 +109,7 @@ function PartnerRow({ p, onOpen }: { p: PartnerProfile; onOpen: () => void }) {
       <Avatar name={name} photo={p.photo_url} level={p.level ?? 1} />
       {p.belt && (
         <span
-          className="h-5 w-2 shrink-0 rounded-[3px]"
+          className={`h-5 w-2 shrink-0 rounded-[3px] ${p.belt === "white" ? "belt-white-outline" : ""}`}
           style={{ background: `var(--belt-${p.belt})` }}
         />
       )}
@@ -119,8 +119,8 @@ function PartnerRow({ p, onOpen }: { p: PartnerProfile; onOpen: () => void }) {
           <p className="mt-0.5 text-xs text-muted-foreground">на паузе</p>
         ) : (
           <p
-            className="mt-0.5 inline-flex items-center gap-1.5 text-xs"
-            style={{ color: met ? "var(--status-done)" : "var(--color-muted-foreground)" }}
+            className="mt-0.5 inline-flex items-center gap-1.5 text-xs tabular-nums"
+            style={{ color: met ? "var(--status-done-ink)" : "var(--color-muted-foreground)" }}
           >
             {quota != null ? `${done} из ${quota}` : `${done} трен.`}
             {p.week_streak >= 2 && (
@@ -166,7 +166,7 @@ function PartnerDetail({
           {p.belt && (
             <span className="inline-flex items-center gap-1.5">
               <span
-                className="h-3.5 w-2 rounded-[2px]"
+                className={`h-3.5 w-2 rounded-[2px] ${p.belt === "white" ? "belt-white-outline" : ""}`}
                 style={{ background: `var(--belt-${p.belt as Belt})` }}
               />
               {BELT_LABEL[p.belt as Belt]} пояс
@@ -189,8 +189,8 @@ function PartnerDetail({
           <span className="text-sm text-muted-foreground">
             Эта неделя:{" "}
             <span
-              className="font-medium"
-              style={{ color: met ? "var(--status-done)" : "var(--color-foreground)" }}
+              className="font-medium tabular-nums"
+              style={{ color: met ? "var(--status-done-ink)" : "var(--color-foreground)" }}
             >
               {p.quota != null ? `${p.week_done} из ${p.quota}` : `${p.week_done} трен.`}
             </span>

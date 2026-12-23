@@ -809,7 +809,7 @@ export function TechniqueAtlas({
           />
 
           {searchOpen && query.trim().length > 0 && (
-            <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-[55dvh] overflow-y-auto rounded-2xl border border-border bg-card p-1.5 shadow-lg">
+            <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-[55dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
               {searchResults.length === 0 ? (
                 <p className="px-3 py-4 text-center text-xs text-muted-foreground">
                   Ничего не найдено по запросу «{query.trim()}»
@@ -833,7 +833,7 @@ export function TechniqueAtlas({
                       </p>
                     </div>
                     <span
-                      className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold"
+                      className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold"
                       style={{ color: GROUP_COLOR[tech.group] }}
                     >
                       {GROUP_LABEL[tech.group]}

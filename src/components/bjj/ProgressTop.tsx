@@ -20,6 +20,8 @@ interface Props {
   level?: { level: number; xpIntoLevel: number; xpForLevel: number; xpToNext: number } | null;
   today: TodayCardModel | null; // null до гидратации (new Date() только на клиенте)
   openList: StatListKind | null;
+  beltFocus?: { label: string; done: number; total: number } | null;
+  hideLogCta?: boolean;
   onToggleList: (k: StatListKind) => void;
   onOpenProgress: () => void;
   onOpenProfile: () => void;
@@ -81,6 +83,8 @@ export function ProgressTop({
   level,
   today,
   openList,
+  beltFocus,
+  hideLogCta = false,
   onToggleList,
   onOpenProgress,
   onOpenProfile,
@@ -135,7 +139,7 @@ export function ProgressTop({
           )}
           {level && (
             <span
-              className="absolute -bottom-1.5 -right-1.5 grid place-items-center rounded-md px-1 py-0.5 text-[10px] font-bold leading-none tracking-tight text-primary-foreground"
+              className="absolute -bottom-1.5 -right-1.5 grid place-items-center rounded-md px-1 py-0.5 text-[11px] font-bold leading-none tracking-tight text-primary-foreground tabular-nums"
               style={{ background: "var(--color-primary)", boxShadow: "0 0 0 2px var(--color-card)" }}
             >
               LVL {level.level}
@@ -161,7 +165,7 @@ export function ProgressTop({
                   }}
                 />
               </span>
-              <span className="whitespace-nowrap text-[10px] tabular-nums text-muted-foreground">
+              <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">
                 ещё {level.xpToNext} XP
               </span>
             </span>
@@ -176,8 +180,8 @@ export function ProgressTop({
         <div className="flex flex-col gap-1.5">
           <StatRow
             icon={<TrendingUp className="h-3.5 w-3.5 shrink-0" style={{ color: "var(--color-primary)" }} />}
-            label="Прогресс"
-            value={`${stats.pct}%`}
+            label={beltFocus ? beltFocus.label : "Прогресс"}
+            value={beltFocus ? `${beltFocus.done}/${beltFocus.total}` : `${stats.pct}%`}
             valueColor="var(--color-primary)"
             kind="sheet"
             onClick={onOpenProgress}
@@ -274,7 +278,7 @@ export function ProgressTop({
           <p className="mt-1.5 text-sm text-muted-foreground">Отмечай тренировки</p>
         )}
 
-        {today && !today.loggedToday && !today.paused && (
+        {today && !today.loggedToday && !today.paused && !hideLogCta && (
           <Link to="/diary" search={{ add: true }} className={buttonClass("soft", "sm", "mt-auto w-full min-h-10")}>
             <NotebookPen className="h-3.5 w-3.5" />
             Записать

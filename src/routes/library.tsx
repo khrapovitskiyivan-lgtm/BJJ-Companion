@@ -13,7 +13,7 @@ import {
 } from "@/lib/bjj/constants";
 import type { Belt, Group } from "@/lib/bjj/types";
 import { TechniquesTabs } from "@/components/bjj/TechniquesTabs";
-import { Button, Chip, FilterRow, EmptyState, PageHeader } from "@/components/bjj/ui";
+import { Button, Chip, FilterRow, EmptyState, PageHeader, SearchInput } from "@/components/bjj/ui";
 import { Search, X, RotateCcw, Filter, ArrowLeft, ArrowRight, Compass } from "lucide-react";
 
 export const Route = createFileRoute("/library")({
@@ -164,39 +164,14 @@ function Library() {
       </p>
 
       {/* Search */}
-      <div className="relative">
-        <Search
-          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-          aria-hidden
-        />
-        <input
-          type="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            resetPage();
-          }}
-          placeholder="Поиск по названию или тегам…"
-          className="w-full rounded-xl border border-input bg-card py-2.5 pl-9 pr-9 text-sm outline-none focus:ring-2 focus:ring-ring"
-        />
-        {search && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearch("");
-              resetPage();
-            }}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted"
-            aria-label="Очистить"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
-      </div>
+      <SearchInput
+        value={search}
+        onChange={(v) => {
+          setSearch(v);
+          resetPage();
+        }}
+        placeholder="Поиск по названию, сленгу или тегам..."
+      />
 
       {/* Обратный поиск + фильтр «Мои заметки» */}
       <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { TechniqueCard } from "@/components/bjj/TechniqueCard";
 import { useProgress } from "@/lib/bjj/store";
 import { BackButton, Button, Chip } from "@/components/bjj/ui";
 import { unlockAudio } from "@/lib/bjj/sound";
+import { haptic } from "@/lib/telegram";
 import { track } from "@/lib/bjj/telemetry";
 import { useRunner } from "@/lib/bjj/useRunner";
 import type { RunSection } from "@/lib/bjj/runner";
@@ -237,6 +238,13 @@ function ScenarioRunner({ scenario, onExit }: { scenario: Scenario; onExit: () =
     sections,
     cached ? { sectionIdx: 0, left: cached.left, finished: cached.left === 0 } : undefined,
   );
+  const [confirmReset, setConfirmReset] = useState(false);
+  const resetTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current != null) window.clearTimeout(resetTimerRef.current);
+    };
+  }, []);
   const left = phase.left;
 
   useEffect(() => {
@@ -278,6 +286,7 @@ function ScenarioRunner({ scenario, onExit }: { scenario: Scenario; onExit: () =
             size="lg"
             onClick={() => {
               unlockAudio();
+              haptic("medium");
               // телеметрия только на старт раунда с нуля (не пауза/продолжить)
               if (paused && left === duration) track("scenario_run");
               setPaused((p) => !p);
@@ -288,12 +297,25 @@ function ScenarioRunner({ scenario, onExit }: { scenario: Scenario; onExit: () =
             {paused ? (left === duration ? "Старт" : "Продолжить") : "Пауза"}
           </Button>
           <Button
-            variant="secondary"
-            onClick={() => { setPhase({ sectionIdx: 0, left: duration, finished: false }); setPaused(true); }}
-            className="text-muted-foreground"
+            variant={confirmReset ? "danger" : "secondary"}
+            onClick={() => {
+              if (!paused && left > 0 && !confirmReset) {
+                setConfirmReset(true);
+                haptic("light");
+                if (resetTimerRef.current != null) window.clearTimeout(resetTimerRef.current);
+                resetTimerRef.current = window.setTimeout(() => setConfirmReset(false), 3000);
+                return;
+              }
+              setConfirmReset(false);
+              if (resetTimerRef.current != null) window.clearTimeout(resetTimerRef.current);
+              haptic("light");
+              setPhase({ sectionIdx: 0, left: duration, finished: false });
+              setPaused(true);
+            }}
+            className={confirmReset ? "" : "text-muted-foreground"}
           >
             <RotateCcw className="h-4 w-4" />
-            Сброс
+            {confirmReset ? "Сбросить?" : "Сброс"}
           </Button>
         </div>
         {left === 0 && (

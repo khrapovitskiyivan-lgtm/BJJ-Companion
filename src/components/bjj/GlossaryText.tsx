@@ -59,7 +59,7 @@ export function GlossaryProvider({ children, className = "" }: { children: React
           <>
             {/* Мобильная мини-шторка поверх BottomNav (z-50): никогда не обрезается снизу */}
             <div
-              className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-2xl sm:hidden"
+              className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-popover p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-popover-foreground shadow-2xl sm:hidden"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mx-auto max-w-xl">
@@ -72,7 +72,7 @@ export function GlossaryProvider({ children, className = "" }: { children: React
                     type="button"
                     aria-label="Закрыть"
                     onClick={() => setPop(null)}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted active:scale-[0.95]"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -90,7 +90,7 @@ export function GlossaryProvider({ children, className = "" }: { children: React
             </div>
             {/* Десктопный поповер рядом со словом */}
             <div
-              className="absolute z-20 hidden rounded-xl border border-border bg-card p-3 text-left shadow-lg sm:block"
+              className="absolute z-20 hidden rounded-xl border border-border bg-popover p-3 text-left text-popover-foreground shadow-lg sm:block"
               style={{ left: pop.left, top: pop.top, width: POP_W }}
               onClick={(e) => e.stopPropagation()}
             >

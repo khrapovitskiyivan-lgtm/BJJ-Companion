@@ -161,11 +161,11 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
         title="Настройки"
         subtitle={
           tgSyncActive ? (
-            <span className="inline-flex items-center gap-1 text-status-done">
+            <span className="inline-flex items-center gap-1 text-status-done-ink">
               <Cloud className="h-3 w-3" /> синхронизируется через Telegram
             </span>
           ) : user ? (
-            <span className="inline-flex items-center gap-1 text-status-done">
+            <span className="inline-flex items-center gap-1 text-status-done-ink">
               <Cloud className="h-3 w-3" /> синхронизируется
             </span>
           ) : (
@@ -277,7 +277,7 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
             {profile.consentChoice === "accepted" ? (
               <>
                 <p className="flex items-center gap-2 text-sm font-medium">
-                  <ShieldCheck className="h-4 w-4 text-status-done" />
+                  <ShieldCheck className="h-4 w-4 text-status-done-ink" />
                   Отправка данных включена
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">

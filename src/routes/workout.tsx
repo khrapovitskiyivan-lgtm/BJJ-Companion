@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/bjj/AppShell";
 import { TechniqueCard } from "@/components/bjj/TechniqueCard";
 import { Scenarios } from "@/components/bjj/Scenarios";
@@ -16,6 +16,8 @@ import type {
   WorkoutConfig,
 } from "@/lib/bjj/types";
 import { BackButton, Button, buttonClass, Chip, FilterRow, PageHeader } from "@/components/bjj/ui";
+import { unlockAudio } from "@/lib/bjj/sound";
+import { haptic } from "@/lib/telegram";
 import { WorkoutRunner } from "@/components/bjj/WorkoutRunner";
 import {
   ArrowRight,
@@ -136,6 +138,7 @@ function WorkoutGenerator({
   // Генерация зависит от всех трёх сторов: ждём полной гидратации
   const hydrated = profileHydrated && progressHydrated && diaryHydrated;
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const autoStartRef = useRef(false);
 
   const [config, setConfig] = useState<WorkoutConfig>(
     () =>
@@ -186,7 +189,9 @@ function WorkoutGenerator({
   }, [running, hydrated, workout, onExitRun]);
 
   if (running && workout) {
-    return <WorkoutRunner workout={workout} onExit={onExitRun} />;
+    const startNow = autoStartRef.current;
+    autoStartRef.current = false;
+    return <WorkoutRunner workout={workout} autoStart={startNow} onExit={onExitRun} />;
   }
 
   // Смена источника или настроек сразу пересобирает план: экран никогда не пустой
@@ -336,13 +341,38 @@ function WorkoutGenerator({
             </div>
           )}
 
-          {/* Главные действия сразу на первом экране */}
+          {/* Главные действия и выбор длительности сразу на первом экране */}
           <div className="space-y-2">
+            <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Длительность отработки">
+              {DURATIONS.map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => {
+                    haptic("light");
+                    applyConfig({ duration: d });
+                  }}
+                  className={`min-h-9 rounded-xl border text-xs font-semibold tabular-nums transition active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    config.duration === d
+                      ? "border-primary bg-primary-soft text-primary"
+                      : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  {d} мин
+                </button>
+              ))}
+            </div>
             <Button
               variant="primary"
               size="lg"
               fullWidth
-              onClick={() => { track("workout_run", source); onRun(); }}
+              onClick={() => {
+                unlockAudio();
+                haptic("medium");
+                autoStartRef.current = true;
+                track("workout_run", source);
+                onRun();
+              }}
               className="shadow-sm"
             >
               <Play className="h-4 w-4" />
@@ -415,7 +445,7 @@ function WorkoutGenerator({
           <Section
             title="Заминка"
             subtitle={`${workout.cooldownMinutes} мин`}
-            icon={<Snowflake className="h-4 w-4" style={{ color: "var(--status-done)" }} />}
+            icon={<Snowflake className="h-4 w-4" style={{ color: "var(--status-done-ink)" }} />}
           >
             <ul className="space-y-2">
               {workout.cooldown.map((w, i) => (

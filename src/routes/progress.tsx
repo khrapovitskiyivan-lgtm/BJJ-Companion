@@ -17,6 +17,12 @@ import { computeStyleAffinity, type StyleScore } from "@/lib/bjj/styleProfile";
 import { STYLE_ICONS } from "@/lib/bjj/styleIcons";
 import { TECHNIQUES } from "@/lib/bjj/data";
 import { track } from "@/lib/bjj/telemetry";
+import { EntryRewardSheet } from "@/components/bjj/EntryReward";
+import { computeEntryReward, type EntryReward } from "@/lib/bjj/reward";
+import { computeEntryXpReward, type EntryXpReward } from "@/lib/bjj/xp";
+import { dayKey } from "@/lib/bjj/plan";
+import { starterProgress } from "@/lib/bjj/starterSet";
+import { hapticSuccess } from "@/lib/telegram";
 import { buildStyleShare, shareText } from "@/lib/bjj/share";
 import { BELT_ORDER, BELT_LABEL, STYLE_META } from "@/lib/bjj/constants";
 import {
@@ -37,7 +43,8 @@ export const Route = createFileRoute("/progress")({
 function ProgressPage() {
   const { progress } = useProgress();
   const { profile, update, hydrated: profileHydrated } = useProfile();
-  const { entries, practiceCount, hydrated: diaryHydrated } = useDiary();
+  const { entries, addEntry, practiceCount, hydrated: diaryHydrated } = useDiary();
+  const navigate = Route.useNavigate();
   const { favorites } = useFavorites();
   const { reviewed } = useReviewed();
 
@@ -71,6 +78,44 @@ function ProgressPage() {
   const [progressOpen, setProgressOpen] = useState(false);
   // Характеристики свёрнуты по умолчанию (плотность экрана): деталь под «Твой стиль → Разрыв»
   const [statsOpen, setStatsOpen] = useState(false);
+  const [reward, setReward] = useState<{
+    reward: EntryReward;
+    techniqueIds: number[];
+    xp: EntryXpReward;
+    entryId: string;
+  } | null>(null);
+  const starterInfo = useMemo(() => starterProgress(progress), [progress]);
+  const whiteBeltFocus = useMemo(() => {
+    if (profile.belt !== "white") return null;
+    const beltTechs = TECHNIQUES.filter((t) => t.belt === "white");
+    const done = beltTechs.filter((t) => progress[t.id] === "done").length;
+    return { label: "Белый пояс", done, total: beltTechs.length };
+  }, [profile.belt, progress]);
+  const quickSaveToday = () => {
+    const now = new Date();
+    const payload = { date: dayKey(now), techniqueIds: [] as number[] };
+    const rewardData = computeEntryReward({
+      entriesBefore: entries,
+      entry: payload,
+      progressBefore: progress,
+      techniques: TECHNIQUES,
+      frequency: profile.frequency,
+      pauses: profile.pauses,
+      today: now,
+    });
+    const xpData = computeEntryXpReward({
+      entriesBefore: entries,
+      entry: payload,
+      progressBefore: progress,
+      techniques: TECHNIQUES,
+      belt: profile.belt,
+      reviewed,
+    });
+    const entryId = addEntry(payload);
+    setReward({ reward: rewardData, techniqueIds: [], xp: xpData, entryId });
+    track("entry_saved");
+    hapticSuccess();
+  };
   const listTechniques = useMemo(() => {
     if (!openList) return [];
     const base =
@@ -144,7 +189,15 @@ function ProgressPage() {
     <AppShell>
       <div className="space-y-6">
         {/* Шапка — единая форма с остальными разделами: кикер сверху, название ниже */}
-        <PageHeader kicker="Статистика и путь до чёрного пояса" title="Моя игра" className="px-1" />
+        <PageHeader
+          kicker={
+            profile.belt === "white" && entries.length === 0
+              ? "База белого пояса"
+              : "Статистика и путь до чёрного пояса"
+          }
+          title="Моя игра"
+          className="px-1"
+        />
 
         <ProgressTop
           profile={profile}
@@ -153,6 +206,8 @@ function ProgressPage() {
           level={level}
           today={today}
           openList={openList}
+          beltFocus={whiteBeltFocus}
+          hideLogCta={insights[0]?.kind === "cold-start" || insights[0]?.kind === "plan"}
           onToggleList={(k) => setOpenList((v) => (v === k ? null : k))}
           onOpenProgress={() => setProgressOpen(true)}
           onOpenProfile={() => setSheetOpen(true)}
@@ -160,6 +215,19 @@ function ProgressPage() {
 
         {sheetOpen && <CharacterSheet onClose={() => setSheetOpen(false)} />}
         {progressOpen && <ProgressSheet onClose={() => setProgressOpen(false)} />}
+        {reward && (
+          <EntryRewardSheet
+            reward={reward.reward}
+            techniqueIds={reward.techniqueIds}
+            xp={reward.xp}
+            onAddDetails={() => {
+              const id = reward.entryId;
+              setReward(null);
+              void navigate({ to: "/diary", search: { edit: id } });
+            }}
+            onClose={() => setReward(null)}
+          />
+        )}
 
         {/* Раскрытый список техник выбранного стата (под верхом) */}
         {openList && (
@@ -197,9 +265,13 @@ function ProgressPage() {
           </section>
         )}
 
-        <TodayAction insights={insights} />
+        <TodayAction insights={insights} onQuickLog={quickSaveToday} />
 
-        <YourStyle scores={styleScores} doneCount={doneCount} />
+        <YourStyle
+          scores={styleScores}
+          doneCount={doneCount}
+          preferStarter={profile.belt === "white" && starterInfo.done < starterInfo.total}
+        />
 
         {/* Разрыв сразу после «Твоего стиля»: пара «кто я -> кем хочу быть»
             не разрывается справкой (анализ docs/analysis/2026-07-18-progress-order.md) */}
@@ -235,16 +307,16 @@ function ProgressPage() {
                 {statScores.map((s) => (
                   <div key={s.stat} className="flex items-center gap-2">
                     <span className="w-24 shrink-0 text-[11px]">{STAT_META[s.stat].ru}</span>
-                    <span className="w-12 shrink-0 text-[11px] text-muted-foreground">
+                    <span className="w-12 shrink-0 text-[11px] tabular-nums text-muted-foreground">
                       ур. {skillLevel(s.pct)}
                     </span>
                     <div className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
                       <div
-                        className="h-full rounded-full bg-primary transition-all duration-500"
+                        className="h-full rounded-full bg-primary transition-[width] duration-500"
                         style={{ width: `${s.pct}%` }}
                       />
                     </div>
-                    <span className="w-10 text-right text-[11px] text-muted-foreground">
+                    <span className="w-10 text-right text-[11px] tabular-nums text-muted-foreground">
                       {s.pct}%
                     </span>
                   </div>
@@ -277,7 +349,15 @@ function techWordAcc(n: number): string {
 }
 
 // «Твой стиль» — аффинити к игровым архетипам
-function YourStyle({ scores, doneCount }: { scores: StyleScore[]; doneCount: number }) {
+function YourStyle({
+  scores,
+  doneCount,
+  preferStarter = false,
+}: {
+  scores: StyleScore[];
+  doneCount: number;
+  preferStarter?: boolean;
+}) {
   // «Скопировано» после шеринга через буфер (браузер без Web Share)
   const [shared, setShared] = useState(false);
   if (doneCount < ARCHETYPE_MIN_DONE) {
@@ -302,10 +382,10 @@ function YourStyle({ scores, doneCount }: { scores: StyleScore[]; doneCount: num
           {doneCount} из {ARCHETYPE_MIN_DONE}
         </p>
         <Link
-          to="/library"
+          to={preferStarter ? "/starter" : "/library"}
           className={buttonClass("secondary", "sm", "mt-3 w-full text-muted-foreground")}
         >
-          Отметить изученное
+          {preferStarter ? "Отметить из «Старта»" : "Отметить изученное"}
         </Link>
       </section>
     );
@@ -341,13 +421,13 @@ function YourStyle({ scores, doneCount }: { scores: StyleScore[]; doneCount: num
           type="button"
           onClick={onShare}
           aria-label="Поделиться стилем"
-          className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          className="grid h-10 w-10 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground active:scale-[0.95]"
         >
           {shared ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
         </button>
       </div>
       <div className="flex items-center gap-3">
-        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary">
           <TopIcon className="h-6 w-6" strokeWidth={1.9} />
         </span>
         <div className="min-w-0">
