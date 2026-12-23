@@ -12,6 +12,7 @@ import { dayKey } from "@/lib/bjj/plan";
 import { topCatchers, defensesFor } from "@/lib/bjj/caught";
 import { track } from "@/lib/bjj/telemetry";
 import { useDiary, useProfile, useProgress, useReviewed } from "@/lib/bjj/store";
+import { matchesTechniqueQuery } from "@/lib/bjj/workout";
 import { hapticSuccess } from "@/lib/telegram";
 import { TECHNIQUES, TECH_BY_ID } from "@/lib/bjj/data";
 import { BELT_ORDER, GROUP_LABEL } from "@/lib/bjj/constants";
@@ -180,14 +181,10 @@ function Diary() {
   }, [date]);
 
   const searchResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (q.length < 2) return [];
     return TECHNIQUES.filter(
-      (t) =>
-        !picked.includes(t.id) &&
-        (t.nameRu.toLowerCase().includes(q) ||
-          t.nameEn.toLowerCase().includes(q) ||
-          t.label.toLowerCase().includes(q)),
+      (t) => !picked.includes(t.id) && matchesTechniqueQuery(t, q),
     ).slice(0, 6);
   }, [query, picked]);
 
@@ -208,15 +205,13 @@ function Diary() {
 
   // «Чем поймали»: ищем только среди сабмишенов
   const caughtResults = useMemo(() => {
-    const q = caughtQuery.trim().toLowerCase();
+    const q = caughtQuery.trim();
     if (q.length < 2) return [];
     return TECHNIQUES.filter(
       (t) =>
         t.group === "submission" &&
         !caught.includes(t.id) &&
-        (t.nameRu.toLowerCase().includes(q) ||
-          t.nameEn.toLowerCase().includes(q) ||
-          t.label.toLowerCase().includes(q)),
+        matchesTechniqueQuery(t, q),
     ).slice(0, 6);
   }, [caughtQuery, caught]);
 
@@ -271,6 +266,7 @@ function Diary() {
           progressBefore: progress,
           techniques: TECHNIQUES,
           frequency: profile.frequency,
+          pauses: profile.pauses,
           today: new Date(),
         }),
         techniqueIds: shownIds,
@@ -307,6 +303,7 @@ function Diary() {
         progressBefore: progress,
         techniques: TECHNIQUES,
         frequency: profile.frequency,
+        pauses: profile.pauses,
         today,
       }),
       techniqueIds: [],
@@ -356,6 +353,7 @@ function Diary() {
         <ActivityHeatmap
           entries={entries}
           frequency={profile.frequency}
+          pauses={profile.pauses}
           onSetFrequency={() => setSheetOpen(true)}
         />
       )}
@@ -475,6 +473,11 @@ function Diary() {
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Добавить отработанную технику…"
@@ -565,6 +568,11 @@ function Diary() {
               <div className="relative">
                 <ShieldAlert className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input
+                  type="search"
+                  enterKeyHint="search"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={caughtQuery}
                   onChange={(e) => setCaughtQuery(e.target.value)}
                   placeholder="Чем тебя поймали? Добавить сабмишен…"
@@ -803,7 +811,7 @@ function Diary() {
                   {e.wellbeing ? (
                     <span className="text-sm leading-none">{WELLBEING[e.wellbeing - 1]}</span>
                   ) : null}
-                  <span>· {e.techniqueIds.length > 0 ? `${e.techniqueIds.length} техн.` : "Спарринг"}</span>
+                  <span>· {e.techniqueIds.length > 0 ? `${e.techniqueIds.length} техн.` : e.rounds ? "Спарринг" : "Тренировка"}</span>
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">

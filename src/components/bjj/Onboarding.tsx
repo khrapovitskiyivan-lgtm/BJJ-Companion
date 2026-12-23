@@ -16,6 +16,7 @@ import {
 import type { Belt, StyleProfile, Goal, Frequency, Technique } from "@/lib/bjj/types";
 import { BELT_LABEL, BELT_LABEL_EN, BELT_ORDER, GROUP_LABEL } from "@/lib/bjj/constants";
 import { TECHNIQUES } from "@/lib/bjj/data";
+import { matchesTechniqueQuery } from "@/lib/bjj/workout";
 import { Button, IconButton } from "@/components/bjj/ui";
 
 type Step = 0 | 1 | 2;
@@ -506,14 +507,9 @@ function KnownStep({
   );
 
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     const base = q
-      ? pool.filter(
-          (t) =>
-            t.nameRu.toLowerCase().includes(q) ||
-            t.nameEn.toLowerCase().includes(q) ||
-            t.label.toLowerCase().includes(q),
-        )
+      ? pool.filter((t) => matchesTechniqueQuery(t, q))
       : [...pool].sort(
           (a, b) =>
             a.difficulty - b.difficulty ||
@@ -548,6 +544,11 @@ function KnownStep({
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Найти технику…"

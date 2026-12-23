@@ -1,4 +1,4 @@
-import type { DiaryEntry, Technique, Belt, Goal, Frequency } from "./types";
+import type { DiaryEntry, Technique, Belt, Goal, Frequency, PausePeriod } from "./types";
 import type { ProgressMap } from "./store";
 import { topCatchers, defensesFor } from "./caught";
 import { pendingReview } from "./reviewQueue";
@@ -71,6 +71,8 @@ export interface InsightsInput {
   gi?: boolean;
   noGi?: boolean;
   frequency?: Frequency;
+  trainingDays?: number[];
+  pauses?: PausePeriod[];
   techniques: Technique[];
   today: Date;
 }
@@ -82,7 +84,7 @@ const nameOf = (techs: Technique[], id: number) =>
 // Композитор «что сделать сегодня»: собирает инсайты из существующих чистых функций,
 // ранжирует по весу (калибровка спайка). Живёт на клиенте — сервер дневник не видит.
 export function computeInsights(input: InsightsInput): Insight[] {
-  const { entries, progress, reviewed, belt, goal, gi, noGi, frequency, techniques, today } = input;
+  const { entries, progress, reviewed, belt, goal, gi, noGi, frequency, trainingDays, pauses, techniques, today } = input;
   const nowMs = todayMs(today);
   const out: Insight[] = [];
 
@@ -175,7 +177,7 @@ export function computeInsights(input: InsightsInput): Insight[] {
   }
 
   // plan: недобор недели
-  const tc = todayCardModel(entries, frequency, today);
+  const tc = todayCardModel(entries, frequency, today, trainingDays, pauses);
   if (tc.week && tc.week.done < tc.week.quota && tc.week.daysLeft > 0) {
     out.push({
       kind: "plan",

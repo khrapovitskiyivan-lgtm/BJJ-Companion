@@ -2,7 +2,7 @@ import { dayStreak, planStreak, trainedByDate, weekDays, weekStatus } from "./pl
 import { topCatchers } from "./caught";
 import { computeStatsFor, hasStat, type StatKey } from "./stats";
 import type { ProgressMap } from "./store";
-import type { DiaryEntry, Frequency, StruggleTag, Technique } from "./types";
+import type { DiaryEntry, Frequency, PausePeriod, StruggleTag, Technique } from "./types";
 
 // Экран награды после сохранения записи дневника: 2-3 дельты «до/после записи»,
 // посчитанные теми же формулами, что и остальное приложение (plan/stats/caught).
@@ -48,9 +48,10 @@ export function computeEntryReward(input: {
   progressBefore: ProgressMap;
   techniques: Technique[];
   frequency?: Frequency;
+  pauses?: PausePeriod[];
   today: Date;
 }): EntryReward {
-  const { entriesBefore, entry, progressBefore, techniques, frequency, today } = input;
+  const { entriesBefore, entry, progressBefore, techniques, frequency, pauses, today } = input;
   const entriesAfter: DiaryEntry[] = [{ ...entry, id: "new" }, ...entriesBefore];
   const trainedBefore = trainedByDate(entriesBefore);
   const trainedAfter = trainedByDate(entriesAfter);
@@ -69,7 +70,7 @@ export function computeEntryReward(input: {
       quota: frequency,
       hitNow: before.done < frequency && after.done >= frequency,
       over: before.done >= frequency && after.done > before.done,
-      weekStreak: planStreak(trainedAfter, frequency, today),
+      weekStreak: planStreak(trainedAfter, frequency, today, pauses),
     };
   } else {
     week = { kind: "days", streak: dayStreak(trainedAfter, today) };

@@ -265,32 +265,34 @@ async function quickLogTraining(chatId: number): Promise<{ ok: boolean; alreadyL
         date: today,
         techniqueIds: [],
         note: "Отмечено в 1 тап через бота",
-        intensity: "medium",
       };
       const nextDiary = [entry, ...existing];
-      if (rows.length > 0) {
-        await fetch(`${cfg.url}/rest/v1/bjj_tg_state?tg_user_id=eq.${chatId}`, {
-          method: "PATCH",
-          headers: { ...cfg.headers, Prefer: "return=minimal" },
-          body: JSON.stringify({ diary_data: nextDiary, updated_at: new Date().toISOString() }),
-          signal: AbortSignal.timeout(5000),
-        });
-      } else {
-        await fetch(`${cfg.url}/rest/v1/bjj_tg_state`, {
-          method: "POST",
-          headers: { ...cfg.headers, Prefer: "return=minimal" },
-          body: JSON.stringify({
-            tg_user_id: chatId,
-            diary_data: nextDiary,
-            updated_at: new Date().toISOString(),
-          }),
-          signal: AbortSignal.timeout(5000),
-        });
+      const stateWriteRes =
+        rows.length > 0
+          ? await fetch(`${cfg.url}/rest/v1/bjj_tg_state?tg_user_id=eq.${chatId}`, {
+              method: "PATCH",
+              headers: { ...cfg.headers, Prefer: "return=minimal" },
+              body: JSON.stringify({ diary_data: nextDiary, updated_at: new Date().toISOString() }),
+              signal: AbortSignal.timeout(5000),
+            })
+          : await fetch(`${cfg.url}/rest/v1/bjj_tg_state`, {
+              method: "POST",
+              headers: { ...cfg.headers, Prefer: "return=minimal" },
+              body: JSON.stringify({
+                tg_user_id: chatId,
+                diary_data: nextDiary,
+                updated_at: new Date().toISOString(),
+              }),
+              signal: AbortSignal.timeout(5000),
+            });
+      if (!stateWriteRes.ok) {
+        console.error("[tg-webhook] quickLogTraining bjj_tg_state write failed:", stateWriteRes.status);
+        return { ok: false };
       }
 
       // Обновляем week_start и week_done в bjj_tg_chats (UTC-безопасно по понедельнику)
       const wk = nextQuickLogWeek(chatRows[0]?.week_start, chatRows[0]?.week_done, today);
-      await fetch(`${cfg.url}/rest/v1/bjj_tg_chats?tg_user_id=eq.${chatId}`, {
+      const chatWriteRes = await fetch(`${cfg.url}/rest/v1/bjj_tg_chats?tg_user_id=eq.${chatId}`, {
         method: "PATCH",
         headers: { ...cfg.headers, Prefer: "return=minimal" },
         body: JSON.stringify({
@@ -301,6 +303,9 @@ async function quickLogTraining(chatId: number): Promise<{ ok: boolean; alreadyL
         }),
         signal: AbortSignal.timeout(5000),
       });
+      if (!chatWriteRes.ok) {
+        console.error("[tg-webhook] quickLogTraining bjj_tg_chats patch failed:", chatWriteRes.status);
+      }
     }
 
     // Анонимное событие 1-тап записи в телеметрию (fire-and-forget)

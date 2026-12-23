@@ -118,6 +118,8 @@ function ProgressPage() {
             gi: profile.gi,
             noGi: profile.noGi,
             frequency: profile.frequency,
+            trainingDays: profile.trainingDays,
+            pauses: profile.pauses,
             techniques: TECHNIQUES,
             today: new Date(),
           })
@@ -131,6 +133,8 @@ function ProgressPage() {
       profile.gi,
       profile.noGi,
       profile.frequency,
+      profile.trainingDays,
+      profile.pauses,
       profileHydrated,
       diaryHydrated,
     ],

@@ -19,13 +19,13 @@ function NotFoundComponent() {
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">Страница не найдена</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
+          Такой страницы нет или она была перемещена.
         </p>
         <div className="mt-6">
           <Link to="/" className={buttonClass("primary")}>
-            Go home
+            На главную
           </Link>
         </div>
       </div>
@@ -44,10 +44,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
     <div className="flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          Страница не загрузилась
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          Что-то пошло не так. Попробуй повторить или вернись на главную.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button
@@ -57,10 +57,10 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
               reset();
             }}
           >
-            Try again
+            Повторить
           </Button>
           <a href="/" className={buttonClass("secondary")}>
-            Go home
+            На главную
           </a>
         </div>
       </div>
@@ -72,8 +72,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" },
-      { title: "BJJ Companion — библиотека техник и умные тренировки" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { title: "BJJ Companion - библиотека техник и умные тренировки" },
       {
         name: "description",
         content:
@@ -81,19 +81,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "author", content: "BJJ Companion" },
       { name: "theme-color", content: "#2b2f6b" },
-      { property: "og:title", content: "BJJ Companion — библиотека техник и умные тренировки" },
+      { property: "og:title", content: "BJJ Companion - библиотека техник и умные тренировки" },
       {
         property: "og:description",
         content:
-          "Библиотека приёмов БЖЖ, умный генератор тренировок и трекинг прогресса. Русский и английский.",
+          "Компаньон для бразильского джиу-джитсу: библиотека техник, генератор тренировок и трекинг прогресса по поясам.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-
-      { name: "twitter:title", content: "BJJ Companion — библиотека техник и умные тренировки" },
-      { name: "description", content: "Компаньон для бразильского джиу-джитсу: библиотека техник, генератор тренировок и трекинг прогресса по поясам." },
-      { property: "og:description", content: "Компаньон для бразильского джиу-джитсу: библиотека техник, генератор тренировок и трекинг прогресса по поясам." },
-      { name: "twitter:description", content: "Компаньон для бразильского джиу-джитсу: библиотека техник, генератор тренировок и трекинг прогресса по поясам." },
+      { name: "twitter:title", content: "BJJ Companion - библиотека техник и умные тренировки" },
+      {
+        name: "twitter:description",
+        content:
+          "Компаньон для бразильского джиу-джитсу: библиотека техник, генератор тренировок и трекинг прогресса по поясам.",
+      },
       { property: "og:image", content: "https://bjj-companionkhr.vercel.app/og.png" },
       { name: "twitter:image", content: "https://bjj-companionkhr.vercel.app/og.png" },
     ],
@@ -116,7 +117,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="ru">
       <head>
         {/* Telegram Mini App SDK — синхронно в <head>, чтобы window.Telegram.WebApp
             был готов как можно раньше (вне Telegram отдаёт пустой initData, безвредно). */}

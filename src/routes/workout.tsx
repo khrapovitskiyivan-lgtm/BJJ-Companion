@@ -88,13 +88,18 @@ function WorkoutPage() {
           <WorkoutGenerator
             running={!!run}
             initialSource={src}
-            onRun={() => navigate({ search: { run: true } })}
-            onExitRun={() => navigate({ search: {} })}
-            onOpenScenarios={() => navigate({ search: { tab: "scenarios" } })}
+            onRun={() => navigate({ search: (prev) => ({ ...prev, run: true }) })}
+            onExitRun={() => navigate({ search: (prev) => (prev.src ? { src: prev.src } : {}) })}
+            onOpenScenarios={() =>
+              navigate({ search: (prev) => ({ ...(prev.src ? { src: prev.src } : {}), tab: "scenarios" }) })
+            }
           />
         ) : (
           <div className="space-y-4">
-            <BackButton label="К генератору" onClick={() => navigate({ search: {} })} />
+            <BackButton
+              label="К генератору"
+              onClick={() => navigate({ search: (prev) => (prev.src ? { src: prev.src } : {}) })}
+            />
             <Scenarios
               activeId={s}
               onSelect={(id) => navigate({ search: { tab: "scenarios", s: id } })}

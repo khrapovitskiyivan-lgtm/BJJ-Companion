@@ -152,6 +152,10 @@ function PartnerDetail({
   const [nudgeState, setNudgeState] = useState<"idle" | "sending" | "sent">(() =>
     canNudgePartner(p.tg_user_id) ? "idle" : "sent",
   );
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  useEffect(() => {
+    setConfirmRemove(false);
+  }, [p.tg_user_id]);
   const name = p.name || "Партнёр";
   const met = p.quota != null && p.week_done >= p.quota;
   return (
@@ -256,10 +260,29 @@ function PartnerDetail({
             {nudgeState === "sent" ? "Позвал на ковёр" : nudgeState === "sending" ? "Отправляю..." : "Позвать на ковёр"}
           </Button>
         )}
-        <Button variant="danger" size="sm" onClick={onRemove}>
-          <Trash2 className="h-3.5 w-3.5" />
-          Удалить из партнёров
-        </Button>
+        {confirmRemove ? (
+          <span className="inline-flex items-center gap-1.5 text-xs">
+            <span className="text-destructive">Удалить?</span>
+            <Button
+              variant="danger"
+              size="sm"
+              onClick={() => {
+                setConfirmRemove(false);
+                onRemove();
+              }}
+            >
+              Да
+            </Button>
+            <Button variant="soft" size="sm" onClick={() => setConfirmRemove(false)}>
+              Нет
+            </Button>
+          </span>
+        ) : (
+          <Button variant="danger" size="sm" onClick={() => setConfirmRemove(true)}>
+            <Trash2 className="h-3.5 w-3.5" />
+            Удалить из партнёров
+          </Button>
+        )}
       </div>
     </Sheet>
   );
@@ -442,7 +465,7 @@ export function PartnersBlock() {
   // Холодный старт: активный призыв в пустом состоянии, если есть недельный темп
   const today = new Date();
   const trained = trainedByDate(entries);
-  const weeksStreak = profile.frequency ? planStreak(trained, profile.frequency, today) : 0;
+  const weeksStreak = profile.frequency ? planStreak(trained, profile.frequency, today, profile.pauses) : 0;
   const daysStreakNoPlan = profile.frequency ? 0 : dayStreak(trained, today);
   const hasMomentum = weeksStreak >= 1 || daysStreakNoPlan >= 3;
   const momentumLine =

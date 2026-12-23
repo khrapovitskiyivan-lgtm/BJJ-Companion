@@ -31,6 +31,17 @@ function safetyOk(t: Technique, maxBeltIndex: number, mode: WorkoutConfig["safet
   return true;
 }
 
+export const normQuery = (s: string) => s.trim().toLowerCase().replace(/ё/g, "е");
+
+export function matchesTechniqueQuery(t: Technique, rawQuery: string): boolean {
+  const q = normQuery(rawQuery);
+  if (!q) return true;
+  const hay = normQuery(
+    `${t.nameRu} ${t.nameEn} ${t.label} ${t.tags.join(" ")} ${(t.aliases ?? []).join(" ")}`,
+  );
+  return hay.includes(q);
+}
+
 // === Фильтр библиотеки ===
 export function filterTechniques(opts: {
   belts?: Belt[];
@@ -42,16 +53,13 @@ export function filterTechniques(opts: {
   const { belts, gi, noGi, group, search } = opts;
   // Точный мультивыбор поясов: показываем техники ровно выбранных поясов; пусто = все
   const beltSet = belts && belts.length ? new Set(belts) : null;
-  const needle = search?.trim().toLowerCase();
+  const hasSearch = Boolean(search?.trim());
   return TECHNIQUES.filter((t) => {
     if (beltSet && !beltSet.has(t.belt)) return false;
     if (gi === true && !t.gi) return false;
     if (noGi === true && !t.noGi) return false;
     if (group && group !== "all" && t.group !== group) return false;
-    if (needle) {
-      const hay = `${t.label} ${t.title} ${t.tags.join(" ")} ${(t.aliases ?? []).join(" ")}`.toLowerCase();
-      if (!hay.includes(needle)) return false;
-    }
+    if (hasSearch && !matchesTechniqueQuery(t, search!)) return false;
     return true;
   });
 }

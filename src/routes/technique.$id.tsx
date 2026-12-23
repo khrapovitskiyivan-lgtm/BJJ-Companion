@@ -4,7 +4,7 @@ import { AppShell } from "@/components/bjj/AppShell";
 import { TECH_BY_ID, TECHNIQUES, useTechniqueContent } from "@/lib/bjj/data";
 import { BELT_LABEL, GROUP_LABEL } from "@/lib/bjj/constants";
 import { useProgress, useProfile, useReviewed, useFavorites, useDiary } from "@/lib/bjj/store";
-import { consumeDeepLinkTech } from "@/lib/bjj/share";
+import { buildTechniqueLink, consumeDeepLinkTech, shareText } from "@/lib/bjj/share";
 import { track } from "@/lib/bjj/telemetry";
 import { effectiveStyleSet } from "@/lib/bjj/workoutCluster";
 import { knownCount, nextStep, cardReason } from "@/lib/bjj/coachCard";
@@ -231,18 +231,11 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
   const pairedSituation = inSituations ? getPairedSituation(tech.id) : null;
 
   const share = async () => {
-    const url = typeof window !== "undefined" ? window.location.href : "";
-    const text = `${tech.nameRu} (${tech.nameEn}) — BJJ Companion`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: text, url });
-      } else {
-        await navigator.clipboard.writeText(`${text}\n${url}`);
-        setShared(true);
-        setTimeout(() => setShared(false), 2000);
-      }
-    } catch {
-      /* ignore */
+    const text = `${tech.nameRu} (${tech.nameEn}) - BJJ Companion`;
+    const res = await shareText(text, buildTechniqueLink(tech.id));
+    if (res === "copied") {
+      setShared(true);
+      setTimeout(() => setShared(false), 2000);
     }
   };
 

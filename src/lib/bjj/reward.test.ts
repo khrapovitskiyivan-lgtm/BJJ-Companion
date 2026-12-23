@@ -74,6 +74,17 @@ describe("computeEntryReward: слот недели с частотой", () => 
     // прошлая неделя добита задним числом; текущая пустая серию не рвёт
     expect(r.week).toMatchObject({ kind: "plan", done: 2, hitNow: true, weekStreak: 1 });
   });
+
+  it("пауза на пропущенной неделе сохраняет серию", () => {
+    const r = reward({
+      // неделя 29.06..05.07 закрыта (2 тренировки), 06.07..12.07 на паузе, текущая 13.07..19.07 добивается
+      entriesBefore: [entry("2026-06-29"), entry("2026-07-01"), entry("2026-07-13")],
+      entry: { date: "2026-07-15", techniqueIds: [1] },
+      frequency: 2,
+      pauses: [{ from: "2026-07-06", to: "2026-07-12" }],
+    });
+    expect(r.week).toMatchObject({ kind: "plan", done: 2, quota: 2, hitNow: true, weekStreak: 2 });
+  });
 });
 
 describe("computeEntryReward: слот недели без частоты", () => {

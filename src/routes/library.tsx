@@ -29,6 +29,7 @@ type LibFilters = {
   belts: Belt[];
   giMode: "both" | "gi" | "nogi";
   group: Group | "all";
+  onlyNotes: boolean;
   page: number;
 };
 let libFiltersCache: LibFilters | null = null;
@@ -52,7 +53,7 @@ function Library() {
   const { profile, hydrated } = useProfile();
   const { progress, cycleStatus } = useProgress();
   const { notes } = useNotes();
-  const [onlyNotes, setOnlyNotes] = useState(false);
+  const [onlyNotes, setOnlyNotes] = useState(() => libFiltersCache?.onlyNotes ?? false);
   const notesCount = useMemo(
     () => Object.values(notes).filter((v) => typeof v === "string" && v.trim().length > 0).length,
     [notes],
@@ -89,15 +90,15 @@ function Library() {
 
   // Держим кэш в актуальном состоянии, чтобы восстановить фильтры после возврата
   useEffect(() => {
-    libFiltersCache = { search, belts, giMode, group, page };
-  }, [search, belts, giMode, group, page]);
+    libFiltersCache = { search, belts, giMode, group, onlyNotes, page };
+  }, [search, belts, giMode, group, onlyNotes, page]);
 
   // ✅ Фильтрация техник
   const filtered = useMemo(() => {
     const base = filterTechniques({
       belts: onlyNotes ? [] : belts,
-      gi: onlyNotes ? undefined : giMode === "gi" || giMode === "both" ? true : undefined,
-      noGi: onlyNotes ? undefined : giMode === "nogi" || giMode === "both" ? true : undefined,
+      gi: onlyNotes ? undefined : giMode === "gi" ? true : undefined,
+      noGi: onlyNotes ? undefined : giMode === "nogi" ? true : undefined,
       group: onlyNotes ? "all" : group,
       search,
     });
@@ -122,6 +123,7 @@ function Library() {
     setBelts(defBelts);
     setGiMode(defaultGiMode);
     setGroup("all");
+    setOnlyNotes(false);
     setPage(1);
   };
 
@@ -134,8 +136,9 @@ function Library() {
     if (beltFilterActive) count++;
     if (giMode !== defaultGiMode) count++;
     if (group !== "all") count++;
+    if (onlyNotes) count++;
     return count;
-  }, [search, beltFilterActive, giMode, group, defaultGiMode]);
+  }, [search, beltFilterActive, giMode, group, onlyNotes, defaultGiMode]);
 
   const hasActiveFilters = activeFiltersCount > 0;
 
@@ -168,6 +171,10 @@ function Library() {
         />
         <input
           type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
           value={search}
           onChange={(e) => {
             setSearch(e.target.value);

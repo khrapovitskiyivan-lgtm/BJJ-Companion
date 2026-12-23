@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { Button, Sheet } from "@/components/bjj/ui";
-import { Mail, Lock, AlertCircle } from "lucide-react";
+import { Mail, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 
 interface AuthModalProps {
   onClose: () => void;
@@ -12,11 +12,13 @@ export function AuthModal({ onClose }: AuthModalProps) {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
   const [mode, setMode] = useState<"login" | "signup">("login");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setInfo("");
     setLoading(true);
 
     try {
@@ -26,7 +28,7 @@ export function AuthModal({ onClose }: AuthModalProps) {
           password,
         });
         if (error) throw error;
-        alert("Регистрация успешна! Проверьте email для подтверждения (если включено).");
+        setInfo("Регистрация успешна! Проверь email для подтверждения (если включено).");
         setMode("login");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
@@ -92,6 +94,14 @@ export function AuthModal({ onClose }: AuthModalProps) {
           </div>
         </div>
 
+        {/* Успешная регистрация */}
+        {info && (
+          <div className="flex items-start gap-2 rounded-xl bg-success-soft px-3 py-2 text-xs text-status-done-ink">
+            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{info}</span>
+          </div>
+        )}
+
         {/* Ошибка */}
         {error && (
           <div className="flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-xs text-destructive">
@@ -112,6 +122,7 @@ export function AuthModal({ onClose }: AuthModalProps) {
           onClick={() => {
             setMode(mode === "login" ? "signup" : "login");
             setError("");
+            setInfo("");
           }}
           className="font-medium text-primary hover:underline"
         >

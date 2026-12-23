@@ -12,8 +12,10 @@ import {
   SITUATION_BLOCKS,
   SITUATION_SLOT_LABEL,
   getPairedSituation,
+  type SituationPos,
   type SituationSlot,
 } from "@/lib/bjj/situations";
+import { matchesTechniqueQuery, normQuery } from "@/lib/bjj/workout";
 import type { Group, Technique } from "@/lib/bjj/types";
 import {
   AlertTriangle,
@@ -83,9 +85,16 @@ function getCounterTechs(tech: Technique): Technique[] {
 }
 
 function matchesAttackQuery(t: Technique, q: string): boolean {
+  return matchesTechniqueQuery(t, q);
+}
+
+function matchesPositionQuery(p: SituationPos, rawQ: string): boolean {
+  const q = normQuery(rawQ);
   if (!q) return true;
-  const hay = `${t.nameRu} ${t.nameEn} ${t.label} ${(t.aliases ?? []).join(" ")}`.toLowerCase();
-  return hay.includes(q);
+  if (normQuery(p.name).includes(q)) return true;
+  const playTech = p.play ? TECH_BY_ID[p.play.id] : undefined;
+  const vsTech = p.vs ? TECH_BY_ID[p.vs.id] : undefined;
+  return (playTech ? matchesTechniqueQuery(playTech, q) : false) || (vsTech ? matchesTechniqueQuery(vsTech, q) : false);
 }
 
 function SituationsPage() {
@@ -192,9 +201,9 @@ function Decide() {
     );
   }
 
-  const q = query.trim().toLowerCase();
+  const q = normQuery(query);
   const matchedPosCount = SITUATION_BLOCKS.reduce(
-    (sum, block) => sum + block.filter((p) => !q || p.name.toLowerCase().includes(q)).length,
+    (sum, block) => sum + block.filter((p) => matchesPositionQuery(p, q)).length,
     0,
   );
   const matchedVsAll = attackEntries.filter((x) => matchesAttackQuery(x.tech, q));
@@ -247,7 +256,7 @@ function Decide() {
             />
           ) : (
             SITUATION_BLOCKS.map((block, bi) => {
-              const rows = block.filter((p) => !q || p.name.toLowerCase().includes(q));
+              const rows = block.filter((p) => matchesPositionQuery(p, q));
               if (!rows.length) return null;
               return (
                 <div key={bi} className="space-y-1.5 border-t border-border pt-2.5 first:border-t-0 first:pt-0">

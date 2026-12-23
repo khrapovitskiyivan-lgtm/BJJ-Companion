@@ -12,7 +12,8 @@ import { Check, Shield, Trophy, Smile, Heart } from "lucide-react";
 
 // Частота тренировок — те же варианты, что в онбординге; задаёт план дневника
 const FREQ_OPTIONS: { value: Frequency; label: string; desc: string }[] = [
-  { value: 1, label: "1-2 раза в неделю", desc: "Поддерживаю форму" },
+  { value: 1, label: "1 раз в неделю", desc: "Поддерживаю форму" },
+  { value: 2, label: "2 раза", desc: "Уверенный ритм" },
   { value: 3, label: "3 раза", desc: "Стабильный прогресс" },
   { value: 4, label: "4+ раз", desc: "Интенсивные тренировки" },
 ];
@@ -136,7 +137,7 @@ export function CharacterSheet({ onClose }: { onClose: () => void }) {
 
       {/* Частота тренировок — план для календаря дневника */}
       <Section title="Частота тренировок" hint="Сколько раз в неделю тренируешься — от этого считается план в дневнике.">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {FREQ_OPTIONS.map(({ value, label, desc }) => (
             <button
               key={value}

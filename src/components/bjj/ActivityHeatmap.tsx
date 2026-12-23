@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from "react";
-import type { DiaryEntry, Frequency } from "@/lib/bjj/types";
+import type { DiaryEntry, Frequency, PausePeriod } from "@/lib/bjj/types";
 import { dayKey, dayStreak, monthGrid, trainedByDate, weekDays, weekStatus, monthSummary, planStreak } from "@/lib/bjj/plan";
 import { buildWeekShare, shareText } from "@/lib/bjj/share";
 import { IconButton } from "@/components/bjj/ui";
@@ -36,10 +36,12 @@ const VERDICT_LABEL: Record<string, string> = {
 export function ActivityHeatmap({
   entries,
   frequency,
+  pauses,
   onSetFrequency,
 }: {
   entries: DiaryEntry[];
   frequency?: Frequency;
+  pauses?: PausePeriod[];
   onSetFrequency?: () => void;
 }) {
   const today = new Date();
@@ -48,13 +50,20 @@ export function ActivityHeatmap({
   const [view, setView] = useState(() => ({ y: today.getFullYear(), m: today.getMonth() }));
 
   const trained = useMemo(() => trainedByDate(entries), [entries]);
+  const techsByDate = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of entries) {
+      m.set(e.date, (m.get(e.date) ?? 0) + e.techniqueIds.length);
+    }
+    return m;
+  }, [entries]);
 
   // Стрик: при заданной частоте — недели в плане подряд (дневной стрик для BJJ
   // почти всегда ноль: тренируются 2-4 раза в неделю). Без частоты — дни подряд.
   const streak = useMemo(() => dayStreak(trained, today), [trained]); // eslint-disable-line react-hooks/exhaustive-deps
   const weekStreak = useMemo(
-    () => (frequency ? planStreak(trained, frequency, today) : 0),
-    [trained, frequency], // eslint-disable-line react-hooks/exhaustive-deps
+    () => (frequency ? planStreak(trained, frequency, today, pauses) : 0),
+    [trained, frequency, pauses], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const grid = useMemo(() => monthGrid(view.y, view.m), [view]);
@@ -135,6 +144,7 @@ export function ActivityHeatmap({
               {week.map((day) => {
               const key = dayKey(day);
               const count = trained.get(key) ?? 0;
+              const realTechs = techsByDate.get(key) ?? 0;
               const inMonth = day.getMonth() === view.m;
               const isToday = key === dayKey(today);
               const overPlan = st?.overDates.has(key) ?? false;
@@ -157,7 +167,7 @@ export function ActivityHeatmap({
                     inMonth ? "" : "opacity-35"
                   } ${textCls}`}
                   style={{ background: bg, boxShadow: isToday ? "inset 0 0 0 1.5px var(--color-primary)" : undefined }}
-                  title={count > 0 ? `${key}: техник ${count}${overPlan ? ", сверх плана" : ""}` : key}
+                  title={count > 0 ? `${key}: ${realTechs > 0 ? `техник ${realTechs}` : "тренировка"}${overPlan ? ", сверх плана" : ""}` : key}
                 >
                   {day.getDate()}
                   {overPlan && (
