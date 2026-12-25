@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Copy, ExternalLink, PlayCircle, Send, X } from "lucide-react";
-import { copyTextReliable, haptic, inRealTelegram, openTelegramUrl } from "@/lib/telegram";
+import { ChevronDown, ChevronRight, PlayCircle, Send } from "lucide-react";
+import { haptic, inRealTelegram, openTelegramUrl } from "@/lib/telegram";
 import { supabase } from "@/lib/supabase";
 import { track } from "@/lib/bjj/telemetry";
 import { stripAppLine } from "@/lib/bjj/channelTag";
@@ -69,15 +69,11 @@ export function ChannelVideos({ techniqueId, fallback }: { techniqueId: number; 
   const [data, setData] = useState<{ channel: string; albums: ChannelAlbum[] } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [all, setAll] = useState(false);
-  const [opened, setOpened] = useState<{ post: number; url: string } | null>(null);
-  const [copiedPost, setCopiedPost] = useState<number | null>(null);
 
   useEffect(() => {
     let alive = true;
     setLoaded(false);
     setAll(false);
-    setOpened(null);
-    setCopiedPost(null);
     void Promise.all([loadChannel(), loadLive(techniqueId)]).then(([d, live]) => {
       if (!alive) return;
       const known = d.byTechnique[String(techniqueId)] ?? [];
@@ -118,8 +114,6 @@ export function ChannelVideos({ techniqueId, fallback }: { techniqueId: number; 
                   if (inRealTelegram()) {
                     e.preventDefault();
                     openTelegramUrl(url, { exitFullscreen: true });
-                    setOpened({ post: a.post, url });
-                    setCopiedPost(null);
                   }
                 }}
                 className="flex min-h-11 w-full items-center gap-3 rounded-xl bg-muted/60 px-3 py-2 text-left transition hover:bg-muted active:scale-[0.98] active:bg-muted"
@@ -132,68 +126,12 @@ export function ChannelVideos({ techniqueId, fallback }: { techniqueId: number; 
                     {fmtDate(a.date) && ` · ${fmtDate(a.date)}`}
                   </span>
                 </span>
-                <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </a>
             </li>
           );
         })}
       </ul>
-      {opened && (
-        <div
-          role="status"
-          className="mt-3 rounded-xl border border-primary/25 bg-primary-soft p-3 text-xs text-foreground"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <p className="leading-snug">
-              Открываем пост в @{data.channel}. Не переключилось?
-            </p>
-            <button
-              type="button"
-              aria-label="Скрыть"
-              onClick={() => setOpened(null)}
-              className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-background/60"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                haptic("light");
-                openTelegramUrl(opened.url, { exitFullscreen: true, closeAfter: true });
-              }}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition active:scale-[0.97]"
-            >
-              Свернуть и открыть
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                haptic("light");
-                const ok = await copyTextReliable(opened.url);
-                if (ok) {
-                  setCopiedPost(opened.post);
-                  window.setTimeout(() => setCopiedPost(null), 2000);
-                }
-              }}
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]"
-            >
-              {copiedPost === opened.post ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-primary" />
-                  Скопировано
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  Скопировать
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      )}
       {data.albums.length > SHOWN && !all && (
         <button
           type="button"

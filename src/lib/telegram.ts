@@ -430,14 +430,6 @@ export function initTelegram(apply: (patch: Partial<StyleProfile>) => void): voi
         tg.ready();
         tg.expand();
         tg.disableVerticalSwipes?.();
-        // requestFullscreen - именно он даёт «весь экран» (Bot API 8.0+); один раз за сессию
-        setTimeout(() => {
-          try {
-            tg.requestFullscreen?.();
-          } catch {
-            /* ignore */
-          }
-        }, 100);
       } catch {
         /* ignore */
       }

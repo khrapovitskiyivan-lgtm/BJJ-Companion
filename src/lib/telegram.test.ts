@@ -292,7 +292,7 @@ describe("openTelegramUrl", () => {
   });
 });
 
-describe("initTelegram single-shot fullscreen guard", () => {
+describe("initTelegram single-shot guard without forced fullscreen", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -302,7 +302,7 @@ describe("initTelegram single-shot fullscreen guard", () => {
     vi.unstubAllGlobals();
   });
 
-  it("does not re-run ready/expand/requestFullscreen across remounts", () => {
+  it("calls ready/expand once and does not call requestFullscreen", () => {
     const ready = vi.fn();
     const expand = vi.fn();
     const requestFullscreen = vi.fn();
@@ -328,6 +328,6 @@ describe("initTelegram single-shot fullscreen guard", () => {
     vi.advanceTimersByTime(200);
     expect(ready).toHaveBeenCalledTimes(1);
     expect(expand).toHaveBeenCalledTimes(1);
-    expect(requestFullscreen).toHaveBeenCalledTimes(1);
+    expect(requestFullscreen).not.toHaveBeenCalled();
   });
 });
