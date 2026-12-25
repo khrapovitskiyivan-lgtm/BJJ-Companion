@@ -3,35 +3,77 @@ import { Link } from "@tanstack/react-router";
 import { X } from "lucide-react";
 import { defaultTargets, findMatches } from "@/lib/bjj/glossaryMatch";
 import type { GlossaryTerm } from "@/lib/bjj/glossary";
+import {
+  TECH_BY_ID,
+  getCachedTechniqueConcept,
+  loadTechniqueContent,
+  shortSnippet,
+} from "@/lib/bjj/data";
+import type { Technique } from "@/lib/bjj/types";
 import { track } from "@/lib/bjj/telemetry";
 
-// Подсветка терминов словаря в тексте: концепт -> поповер с определением,
-// название техники -> ссылка на карточку. Матчинг словоформ в glossaryMatch.ts.
-// Один поповер на страницу держит GlossaryProvider (позиционирование без position:fixed).
+// Подсветка терминов и названий техник в тексте:
+// тап ВСЕГДА открывает нижнюю шторку (на телефоне) или поповер (на десктопе)
+// с кратким описанием. Если термин есть в словаре, приоритет у словаря
+// («Открыть словарь →»); если это только техника - краткое описание техники
+// и «Открыть технику →». Прямой переход сразу по тапу остаётся только в явных
+// блоках связей («Откуда зайти», «Куда продолжить», «Сначала изучи»).
 
-const POP_W = 264;
+const POP_W = 280;
 const TERM_CLASS =
   "cursor-pointer bg-transparent p-0 text-primary underline decoration-dotted decoration-primary/50 underline-offset-2 [text-decoration-thickness:1px]";
 
+type PopTarget =
+  | { kind: "glossary"; term: GlossaryTerm }
+  | { kind: "technique"; tech: Technique };
+
 interface Ctx {
-  open: (term: GlossaryTerm, el: HTMLElement) => void;
+  open: (target: PopTarget, el: HTMLElement) => void;
 }
 const GlossaryCtx = createContext<Ctx | null>(null);
 
 export function GlossaryProvider({ children, className = "" }: { children: ReactNode; className?: string }) {
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [pop, setPop] = useState<{ term: GlossaryTerm; left: number; top: number } | null>(null);
+  const [pop, setPop] = useState<{ target: PopTarget; left: number; top: number } | null>(null);
+  const [techSnippet, setTechSnippet] = useState<string | null>(null);
 
-  const open = useCallback((term: GlossaryTerm, el: HTMLElement) => {
+  const open = useCallback((target: PopTarget, el: HTMLElement) => {
     const wrap = wrapRef.current;
     if (!wrap) return;
     const wr = wrap.getBoundingClientRect();
     const er = el.getBoundingClientRect();
     const left = Math.max(0, Math.min(er.left - wr.left, wrap.clientWidth - POP_W));
     const top = er.bottom - wr.top + 6;
-    setPop({ term, left, top });
-    track("glossary_open", term.term);
+    if (target.kind === "technique") {
+      const cached = getCachedTechniqueConcept(target.tech.id, "ru");
+      setTechSnippet(cached ? shortSnippet(cached) : null);
+      track("glossary_open", `tech:${target.tech.id}`);
+    } else {
+      setTechSnippet(null);
+      track("glossary_open", target.term.term);
+    }
+    setPop({ target, left, top });
   }, []);
+
+  // Если чанк описаний техник ещё не подгружен, дотягиваем его лениво
+  useEffect(() => {
+    if (!pop || pop.target.kind !== "technique") return;
+    const techId = pop.target.tech.id;
+    const cached = getCachedTechniqueConcept(techId, "ru");
+    if (cached) {
+      setTechSnippet(shortSnippet(cached));
+      return;
+    }
+    let alive = true;
+    void loadTechniqueContent().then((map) => {
+      if (!alive) return;
+      const concept = map[techId]?.ru?.concept;
+      setTechSnippet(concept ? shortSnippet(concept) : "");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [pop]);
 
   useEffect(() => {
     if (!pop) return;
@@ -51,6 +93,39 @@ export function GlossaryProvider({ children, className = "" }: { children: React
     };
   }, [pop]);
 
+  const title =
+    pop?.target.kind === "glossary" ? pop.target.term.term : pop?.target.tech.nameRu ?? "";
+  const subtitle =
+    pop?.target.kind === "glossary" ? pop.target.term.en : pop?.target.tech.nameEn;
+  const body =
+    pop?.target.kind === "glossary"
+      ? pop.target.term.definition
+      : techSnippet === null
+        ? "Загрузка описания…"
+        : techSnippet || "Открой карточку, чтобы посмотреть подробный разбор техники.";
+
+  const actionLink = pop ? (
+    pop.target.kind === "glossary" ? (
+      <Link
+        to="/glossary"
+        search={{ q: pop.target.term.term }}
+        onClick={() => setPop(null)}
+        className="mt-2.5 inline-block text-xs font-medium text-primary hover:underline"
+      >
+        Открыть словарь →
+      </Link>
+    ) : (
+      <Link
+        to="/technique/$id"
+        params={{ id: String(pop.target.tech.id) }}
+        onClick={() => setPop(null)}
+        className="mt-2.5 inline-block text-xs font-medium text-primary hover:underline"
+      >
+        Открыть технику →
+      </Link>
+    )
+  ) : null;
+
   return (
     <GlossaryCtx.Provider value={{ open }}>
       <div ref={wrapRef} className={`relative ${className}`}>
@@ -65,8 +140,8 @@ export function GlossaryProvider({ children, className = "" }: { children: React
               <div className="mx-auto max-w-xl">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold">{pop.term.term}</p>
-                    {pop.term.en && <p className="text-xs text-muted-foreground">{pop.term.en}</p>}
+                    <p className="text-sm font-semibold">{title}</p>
+                    {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
                   </div>
                   <button
                     type="button"
@@ -77,15 +152,8 @@ export function GlossaryProvider({ children, className = "" }: { children: React
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{pop.term.definition}</p>
-                <Link
-                  to="/glossary"
-                  search={{ q: pop.term.term }}
-                  onClick={() => setPop(null)}
-                  className="mt-2.5 inline-block text-xs font-medium text-primary hover:underline"
-                >
-                  Открыть словарь →
-                </Link>
+                <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{body}</p>
+                {actionLink}
               </div>
             </div>
             {/* Десктопный поповер рядом со словом */}
@@ -94,17 +162,22 @@ export function GlossaryProvider({ children, className = "" }: { children: React
               style={{ left: pop.left, top: pop.top, width: POP_W }}
               onClick={(e) => e.stopPropagation()}
             >
-              <p className="text-sm font-semibold">{pop.term.term}</p>
-              {pop.term.en && <p className="text-xs text-muted-foreground">{pop.term.en}</p>}
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{pop.term.definition}</p>
-              <Link
-                to="/glossary"
-                search={{ q: pop.term.term }}
-                onClick={() => setPop(null)}
-                className="mt-2 inline-block text-[11px] font-medium text-primary hover:underline"
-              >
-                Открыть словарь →
-              </Link>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">{title}</p>
+                  {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Закрыть"
+                  onClick={() => setPop(null)}
+                  className="-mr-1 -mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{body}</p>
+              {actionLink}
             </div>
           </>
         )}
@@ -113,7 +186,7 @@ export function GlossaryProvider({ children, className = "" }: { children: React
   );
 }
 
-// Оборачивает простой текст: термины -> кнопки/ссылки, остальное как есть.
+// Оборачивает простой текст: термины словаря и названия техник -> кнопки с мини-шторкой.
 // Дедуп на первое вхождение внутри одной строки (findMatches). Общий seen между
 // строками НЕ используем: мутация во время рендера ломается на двойном рендере
 // StrictMode. Повтор термина между пунктами списка приемлем.
@@ -133,11 +206,20 @@ export function GlossaryText({
   let cur = 0;
   matches.forEach((m, i) => {
     if (m.start > cur) parts.push(text.slice(cur, m.start));
-    if (m.kind === "technique" && m.techId != null) {
+    if (m.kind === "technique" && m.techId != null && TECH_BY_ID[m.techId]) {
+      const tech = TECH_BY_ID[m.techId];
       parts.push(
-        <Link key={i} to="/technique/$id" params={{ id: String(m.techId) }} className={TERM_CLASS}>
+        <button
+          key={i}
+          type="button"
+          className={TERM_CLASS}
+          onClick={(e) => {
+            e.stopPropagation();
+            ctx.open({ kind: "technique", tech }, e.currentTarget);
+          }}
+        >
           {m.text}
-        </Link>,
+        </button>,
       );
     } else if (m.term) {
       const term = m.term;
@@ -148,7 +230,7 @@ export function GlossaryText({
           className={TERM_CLASS}
           onClick={(e) => {
             e.stopPropagation();
-            ctx.open(term, e.currentTarget);
+            ctx.open({ kind: "glossary", term }, e.currentTarget);
           }}
         >
           {m.text}

@@ -38,6 +38,9 @@ interface TgWebApp {
   initData: string;
   initDataUnsafe?: { user?: TgUser; start_param?: string };
   platform?: string;
+  version?: string;
+  isVersionAtLeast?(version: string): boolean;
+  isFullscreen?: boolean;
   colorScheme?: "light" | "dark";
   themeParams?: TgThemeParams;
   isExpanded?: boolean;
@@ -45,10 +48,13 @@ interface TgWebApp {
   BackButton?: TgBackButton;
   disableVerticalSwipes?(): void;
   requestFullscreen?(): void;
+  exitFullscreen?(): void;
+  close?(): void;
   setHeaderColor?(color: string): void;
   setBackgroundColor?(color: string): void;
   onEvent?(event: string, cb: () => void): void;
   openTelegramLink?(url: string): void;
+  openLink?(url: string, options?: { try_instant_view?: boolean }): void;
 }
 
 // Синхронизация нативной кнопки «Назад» Telegram Mini App на дочерних экранах
@@ -224,6 +230,7 @@ let themeManual = false; // пользователь выбрал тему ру�
 let lastAppliedAutoTheme: "light" | "dark" | null = null;
 let tgThemeBound = false;
 let domThemeBound = false;
+let tgInitDone = false;
 
 const DARK_CHROME_COLOR = "#060910";
 const LIGHT_CHROME_COLOR = "#f3f4f9";
@@ -243,11 +250,91 @@ export function isDarkHex(hex?: string): boolean | null {
   return (299 * r + 587 * g + 114 * b) / 1000 < 128;
 }
 
-function inRealTelegram(tg: TgWebApp | null): boolean {
+export function inRealTelegram(tg: TgWebApp | null = getTelegram()): boolean {
   if (!tg) return false;
   const hasInitData = typeof tg.initData === "string" && tg.initData.length > 0;
   const hasPlatform = typeof tg.platform === "string" && tg.platform.length > 0 && tg.platform !== "unknown";
   return hasInitData || hasPlatform;
+}
+
+// Надёжное открытие t.me-ссылки внутри Telegram Mini App и в обычном браузере.
+// В полноэкранном режиме Telegram по запросу сначала выходит из fullscreen,
+// чтобы чат канала не остался скрытым под WebView.
+export function openTelegramUrl(
+  url: string,
+  opts?: { exitFullscreen?: boolean; closeAfter?: boolean },
+): "tg" | "tg_link" | "window" | "failed" {
+  if (typeof window === "undefined") return "failed";
+  const tg = getTelegram();
+  if (inRealTelegram(tg)) {
+    if (opts?.exitFullscreen && tg?.isFullscreen) {
+      try {
+        tg.exitFullscreen?.();
+      } catch {
+        /* ignore */
+      }
+    }
+    if (tg?.openTelegramLink && (tg.isVersionAtLeast?.("6.1") ?? true)) {
+      try {
+        tg.openTelegramLink(url);
+        if (opts?.closeAfter && tg.close) {
+          setTimeout(() => {
+            try {
+              tg.close?.();
+            } catch {
+              /* ignore */
+            }
+          }, 120);
+        }
+        return "tg";
+      } catch {
+        /* fallback below */
+      }
+    }
+    if (tg?.openLink) {
+      try {
+        tg.openLink(url);
+        return "tg_link";
+      } catch {
+        /* fallback below */
+      }
+    }
+  }
+  try {
+    const w = window.open(url, "_blank", "noopener,noreferrer");
+    return w ? "window" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+
+// Копирование текста с фоллбэком для ограниченных WebView.
+export async function copyTextReliable(text: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fallback below */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 function prefersDarkOs(): boolean {
@@ -335,20 +422,25 @@ export function initTelegram(apply: (patch: Partial<StyleProfile>) => void): voi
       return;
     }
 
-    try {
-      tg.ready();
-      tg.expand();
-      tg.disableVerticalSwipes?.();
-      // requestFullscreen — именно он даёт «весь экран» (Bot API 8.0+); с задержкой, как в bjj-map
-      setTimeout(() => {
-        try {
-          tg.requestFullscreen?.();
-        } catch {
-          /* ignore */
-        }
-      }, 100);
-    } catch {
-      /* ignore */
+    const win = window as unknown as { __bjjTgInited?: boolean };
+    if (!tgInitDone && !win.__bjjTgInited) {
+      tgInitDone = true;
+      win.__bjjTgInited = true;
+      try {
+        tg.ready();
+        tg.expand();
+        tg.disableVerticalSwipes?.();
+        // requestFullscreen - именно он даёт «весь экран» (Bot API 8.0+); один раз за сессию
+        setTimeout(() => {
+          try {
+            tg.requestFullscreen?.();
+          } catch {
+            /* ignore */
+          }
+        }, 100);
+      } catch {
+        /* ignore */
+      }
     }
 
     // Тема автоматически следует за Telegram (themeParams.bg_color / colorScheme) и ОС.

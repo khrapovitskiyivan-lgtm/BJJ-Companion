@@ -229,7 +229,7 @@
     color: var(--color-foreground);
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    overflow-x: hidden; /* Telegram webview: без горизонтального скролла/выхода за экран */
+    overflow-x: clip; /* Telegram webview: без горизонтального скролла и без поломки position: sticky */
     max-width: 100%;
     /* Зафиксировать масштаб шрифта — Android webview иногда увеличивает и ломает раскладку */
     text-size-adjust: 100%;
@@ -267,11 +267,6 @@
    (карусель онбординга, scale-эффекты, ширина индикаторов). Unlayered + !important,
    чтобы перебить утилиты Tailwind. */
 /* Скрытие системного горизонтального скроллбара у полос фильтров-чипов */
-input[type="search"]::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-  appearance: none;
-}
-
 input[type="search"]::-webkit-search-cancel-button {
   -webkit-appearance: none;
   appearance: none;

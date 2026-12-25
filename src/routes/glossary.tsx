@@ -1,5 +1,5 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/bjj/AppShell";
 import { BackButton, Chip, EmptyState, PageHeader, SearchInput } from "@/components/bjj/ui";
 import {
@@ -31,6 +31,10 @@ function Glossary() {
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery ?? "");
   const [category, setCategory] = useState<GlossaryCategory | "all">("all");
+
+  useEffect(() => {
+    setQuery(initialQuery ?? "");
+  }, [initialQuery]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

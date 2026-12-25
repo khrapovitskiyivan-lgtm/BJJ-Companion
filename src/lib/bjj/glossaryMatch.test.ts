@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildTargets, defaultTargets, findMatches } from "./glossaryMatch";
+import { shortSnippet } from "./data";
 import type { GlossaryTerm } from "./glossary";
 
 const GLOSS: GlossaryTerm[] = [
@@ -97,5 +98,37 @@ describe("defaultTargets: единый глоссарий на реальной 
     const m = findMatches("Требует гибкость в но-ги", real);
     expect(m.some((x) => x.text.toLowerCase().startsWith("гиб"))).toBe(false);
     expect(m.some((x) => x.text.toLowerCase() === "но-ги")).toBe(true);
+  });
+
+  it("при совпадении названия техники и термина словаря всегда выбирает словарь", () => {
+    const real = defaultTargets();
+    const m = findMatches("с коленным щитом, удерживай коленный щит", real);
+    expect(m.length).toBe(1);
+    expect(m[0]).toMatchObject({ kind: "glossary" });
+    expect(m[0].term?.term).toBe("Коленный щит");
+  });
+
+  it("равная длина в buildTargets отдаёт приоритет словарю перед техникой", () => {
+    const targets = buildTargets(
+      [{ term: "Коленный щит", category: "positions", definition: "d" }],
+      [{ id: 381, nameRu: "Коленный щит" }],
+    );
+    const m = findMatches("работа с коленным щитом", targets);
+    expect(m).toHaveLength(1);
+    expect(m[0].kind).toBe("glossary");
+  });
+});
+
+describe("shortSnippet", () => {
+  it("оставляет 1-2 полных предложения в пределах лимита", () => {
+    const text = "Первое предложение. Второе предложение. Третье очень длинное предложение.";
+    expect(shortSnippet(text, 45)).toBe("Первое предложение. Второе предложение.");
+  });
+
+  it("обрезает слишком длинное первое предложение по границе слова", () => {
+    const text = "Очень длинное описание техники без точки которое не помещается целиком в лимит";
+    const s = shortSnippet(text, 35);
+    expect(s.endsWith("…")).toBe(true);
+    expect(s.length).toBeLessThanOrEqual(36);
   });
 });

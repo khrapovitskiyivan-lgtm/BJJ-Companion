@@ -3,7 +3,7 @@
 // Соглашение по скруглениям: чипы и табы rounded-full, кнопки rounded-xl,
 // карточки-контейнеры rounded-2xl.
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { ArrowLeft, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -130,7 +130,7 @@ function unlockBodyScroll(): void {
     s.left = "";
     s.right = "";
     s.width = "";
-    window.scrollTo(0, savedScrollY);
+    window.scrollTo({ top: savedScrollY, behavior: "instant" as ScrollBehavior });
   }
 }
 
@@ -148,15 +148,20 @@ export function Sheet({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCloseRef.current();
+    };
     window.addEventListener("keydown", onKey);
     lockBodyScroll();
     return () => {
       window.removeEventListener("keydown", onKey);
       unlockBodyScroll();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div
@@ -165,6 +170,7 @@ export function Sheet({
       aria-modal="true"
     >
       <button
+        type="button"
         className="absolute inset-0 bg-black/45 backdrop-blur-sm dark:bg-black/70"
         aria-label="Закрыть"
         onClick={onClose}

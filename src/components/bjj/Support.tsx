@@ -1,18 +1,17 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Heart } from "lucide-react";
 import { Button, Sheet } from "@/components/bjj/ui";
+import { copyTextReliable } from "@/lib/telegram";
 import { SUPPORT, hasSupportDetails, markSupportIntroSeen, supportIntroSeen } from "@/lib/bjj/support";
 
 // Строка реквизита с копированием в буфер
 function Detail({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(value.replace(/\s+/g, label === "Карта" ? "" : " ").trim());
+    const ok = await copyTextReliable(value.replace(/\s+/g, label === "Карта" ? "" : " ").trim());
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
-    } catch {
-      /* буфер недоступен — значение видно на экране */
     }
   }
   return (

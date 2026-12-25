@@ -71,7 +71,7 @@ export function AvatarMenu({ onClose }: { onClose: () => void }) {
     a.href = url;
     a.download = `bjj-backup-${new Date().toISOString().split("T")[0]}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000);
   }, [progress, entries, notes, favorites, profile]);
 
   const importProgress = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {

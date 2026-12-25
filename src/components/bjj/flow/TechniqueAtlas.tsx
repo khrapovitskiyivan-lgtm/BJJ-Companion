@@ -28,6 +28,7 @@ import { useFavorites, useProfile, useProgress } from "@/lib/bjj/store";
 import { currentFocus, nextToLearn } from "@/lib/bjj/recommend";
 import { BELT_LABEL, GROUP_LABEL } from "@/lib/bjj/constants";
 import { getPairedSituation } from "@/lib/bjj/situations";
+import { normQuery } from "@/lib/bjj/workout";
 import { haptic } from "@/lib/telegram";
 import { cn } from "@/lib/utils";
 import type { ProgressStatus, Technique } from "@/lib/bjj/types";
@@ -643,20 +644,20 @@ export function TechniqueAtlas({
     [progress, favorites],
   );
 
-  // Поиск по nameRu, nameEn, label и aliases
+  // Поиск по nameRu, nameEn, label и aliases (с нормализацией ё -> е)
   const searchResults = useMemo<SearchHit[]>(() => {
-    const q = query.trim().toLowerCase();
+    const q = normQuery(query);
     if (!q) return [];
     const hits: SearchHit[] = [];
     for (const t of TECHNIQUES) {
       const direct =
-        t.nameRu.toLowerCase().includes(q) ||
-        t.nameEn.toLowerCase().includes(q) ||
-        t.label.toLowerCase().includes(q);
+        normQuery(t.nameRu).includes(q) ||
+        normQuery(t.nameEn).includes(q) ||
+        normQuery(t.label).includes(q);
       if (direct) {
         hits.push({ tech: t });
       } else if (t.aliases?.length) {
-        const alias = t.aliases.find((a) => a.toLowerCase().includes(q));
+        const alias = t.aliases.find((a) => normQuery(a).includes(q));
         if (alias) hits.push({ tech: t, matchedAlias: alias });
       }
       if (hits.length >= 10) break;

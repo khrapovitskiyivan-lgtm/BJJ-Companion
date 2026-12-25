@@ -82,9 +82,15 @@ function Library() {
   // На свежем заходе (без кэша) и пока фильтр не трогали руками — пересеиваем по реальному поясу.
   const hadCacheAtMount = useRef(libFiltersCache != null);
   const beltsTouched = useRef(false);
+  const giTouched = useRef(false);
   useEffect(() => {
-    if (!hydrated || hadCacheAtMount.current || beltsTouched.current) return;
-    setBelts(profile.belt === "black" ? filterBelts : [profile.belt]);
+    if (!hydrated || hadCacheAtMount.current) return;
+    if (!beltsTouched.current) {
+      setBelts(profile.belt === "black" ? filterBelts : [profile.belt]);
+    }
+    if (!giTouched.current) {
+      setGiMode(profile.gi && profile.noGi ? "both" : profile.gi ? "gi" : "nogi");
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
@@ -225,6 +231,7 @@ function Library() {
             key={m}
             active={giMode === m}
             onClick={() => {
+              giTouched.current = true;
               setGiMode(m);
               resetPage();
             }}

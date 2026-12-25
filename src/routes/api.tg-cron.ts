@@ -26,7 +26,7 @@ interface TgStateSlim {
 }
 
 interface FreshChannelPost {
-  message_id: number;
+  msg_id: number;
   techniques?: number[];
   posted_at?: string;
 }
@@ -189,11 +189,20 @@ export const Route = createFileRoute("/api/tg-cron")({
           }
           const [postsRes, ...stateChunks] = await Promise.all([
             fetch(
-              `${supaUrl}/rest/v1/bjj_channel_posts?posted_at=gte.${encodeURIComponent(d7)}&has_video=eq.true&select=message_id,techniques,posted_at&order=posted_at.desc&limit=30`,
+              `${supaUrl}/rest/v1/bjj_channel_posts?posted_at=gte.${encodeURIComponent(d7)}&has_video=eq.true&select=msg_id,techniques,posted_at&order=posted_at.desc&limit=30`,
               { headers: supaHeaders, signal: AbortSignal.timeout(5000) },
             )
-              .then((r) => (r.ok ? r.json() : []))
-              .catch(() => []) as Promise<FreshChannelPost[]>,
+              .then((r) => {
+                if (!r.ok) {
+                  console.error("[tg-cron] fetch channel posts failed:", r.status);
+                  return [];
+                }
+                return r.json();
+              })
+              .catch((err) => {
+                console.error("[tg-cron] fetch channel posts error:", err);
+                return [];
+              }) as Promise<FreshChannelPost[]>,
             ...chunks.map(
               (ids) =>
                 fetch(

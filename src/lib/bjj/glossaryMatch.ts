@@ -96,24 +96,27 @@ export function buildTargets(
   techniques: { id: number; nameRu: string }[],
 ): Target[] {
   const targets: Target[] = [];
+  const glossaryVariants = new Set<string>();
   for (const term of glossary) {
     // «Ги, кимоно» -> два варианта, оба на один термин (ключ общий -> дедуп first-occurrence)
     const variants = term.term.split(",").map((s) => s.trim()).filter(Boolean);
     for (const v of variants) {
+      glossaryVariants.add(v.toLowerCase());
       // stems заданы для термина целиком; применяем только когда вариант один
       targets.push(makeTarget({ key: term.term, kind: "glossary", term }, v, variants.length === 1 ? term.stems : undefined));
     }
   }
   for (const t of techniques) {
     if (!t.nameRu || t.nameRu.length < 4) continue;
+    // Если название техники полностью совпадает с термином словаря, всегда ведём в словарь
+    if (glossaryVariants.has(t.nameRu.trim().toLowerCase())) continue;
     targets.push(makeTarget({ key: `tech:${t.id}`, kind: "technique", techId: t.id }, t.nameRu));
   }
   // длинная фраза раньше короткой («Закрытый гард» перебивает «Гард»); при равной длине
-  // техника раньше словаря — чтобы тап по термину-названию техники (напр. «гогоплата»,
-  // у которой есть карточка) вёл на карточку, а не в поповер.
+  // словарь раньше техники - концепт всегда приоритетнее.
   targets.sort((a, b) => {
     if (b.length !== a.length) return b.length - a.length;
-    if (a.kind !== b.kind) return a.kind === "technique" ? -1 : 1;
+    if (a.kind !== b.kind) return a.kind === "glossary" ? -1 : 1;
     return 0;
   });
   return targets;

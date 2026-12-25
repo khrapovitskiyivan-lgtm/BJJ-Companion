@@ -123,7 +123,11 @@ export function useProfile() {
     if (patch.consentChoice === "accepted" && prev.consentChoice !== "accepted") {
       void syncTelegramCloudNow();
     } else if (hasConsent()) {
-      scheduleTgPush({ profile: extractSyncableProfile(next) });
+      const prevSyncable = extractSyncableProfile(prev);
+      const nextSyncable = extractSyncableProfile(next);
+      if (JSON.stringify(prevSyncable) !== JSON.stringify(nextSyncable)) {
+        scheduleTgPush({ profile: nextSyncable });
+      }
     }
   }, []);
 
@@ -644,6 +648,9 @@ export async function syncTelegramCloudNow(): Promise<boolean> {
     return false;
   }
 
+  if (tgFlushInFlight) return false;
+  const revsAtStart: Record<TgDirtyKey, number> = { ...dirtyRevision };
+
   const localProfile = profileSnapshot ?? {
     ...DEFAULT_PROFILE,
     ...readJSON<Partial<StyleProfile>>(PROFILE_KEY, {}),
@@ -655,44 +662,100 @@ export async function syncTelegramCloudNow(): Promise<boolean> {
   const dirtyKeys = readTgDirty();
   const hasDirty = dirtyKeys.length > 0;
 
+  tgFlushInFlight = true;
   setTgSyncState("syncing");
-  const remote = await pullTgState(initData);
-  if (remote) {
-    const mergedProgress = mergeProgress(remote.progress, localProgress);
-    const mergedDiary = mergeDiary(remote.diary, localDiary);
-    const mergedNotes = mergeNotes(remote.notes, localNotes);
-    const mergedFavorites = mergeFavorites(remote.favorites, localFavorites);
-    const mergedProfile = mergeProfile(remote.profile, localProfile);
+  try {
+    const remote = await pullTgState(initData);
+    const unchanged = (k: TgDirtyKey) => dirtyRevision[k] === revsAtStart[k];
 
-    writeJSON(PROGRESS_KEY, mergedProgress);
-    publishProgress(mergedProgress);
-    publishDiary(mergedDiary, false);
-    writeJSON(NOTES_KEY, mergedNotes);
-    publishNotes(mergedNotes);
-    writeJSON(FAVORITES_KEY, mergedFavorites);
-    publishFavorites(mergedFavorites);
-    writeJSON(PROFILE_KEY, mergedProfile);
-    publishProfile(mergedProfile);
+    if (remote) {
+      const mergedProgress = unchanged("progress")
+        ? mergeProgress(remote.progress, localProgress)
+        : (progressSnapshot ?? localProgress);
+      const mergedDiary = unchanged("diary")
+        ? mergeDiary(remote.diary, localDiary)
+        : (diarySnapshot ?? localDiary);
+      const mergedNotes = unchanged("notes")
+        ? mergeNotes(remote.notes, localNotes)
+        : (notesSnapshot ?? localNotes);
+      const mergedFavorites = unchanged("favorites")
+        ? mergeFavorites(remote.favorites, localFavorites)
+        : (favoritesSnapshot ?? localFavorites);
+      const mergedProfile = unchanged("profile")
+        ? mergeProfile(remote.profile, localProfile)
+        : (profileSnapshot ?? localProfile);
 
-    // Если локально были данные сверх облака или остались dirty-правки — докидываем обратно
-    const hasExtraLocal =
+      if (unchanged("progress")) {
+        writeJSON(PROGRESS_KEY, mergedProgress);
+        publishProgress(mergedProgress);
+      }
+      if (unchanged("diary")) {
+        publishDiary(mergedDiary, false);
+      }
+      if (unchanged("notes")) {
+        writeJSON(NOTES_KEY, mergedNotes);
+        publishNotes(mergedNotes);
+      }
+      if (unchanged("favorites")) {
+        writeJSON(FAVORITES_KEY, mergedFavorites);
+        publishFavorites(mergedFavorites);
+      }
+      if (unchanged("profile")) {
+        writeJSON(PROFILE_KEY, mergedProfile);
+        publishProfile(mergedProfile);
+      }
+
+      const hasExtraLocal =
+        hasDirty ||
+        ALL_TG_DIRTY_KEYS.some((k) => !unchanged(k)) ||
+        Object.keys(mergedProgress).length > Object.keys(remote.progress).length ||
+        mergedDiary.length > remote.diary.length ||
+        Object.keys(mergedNotes).length > Object.keys(remote.notes).length ||
+        Object.keys(mergedFavorites).length > Object.keys(remote.favorites).length ||
+        (mergedProfile.onboardingDone && !remote.profile.onboardingDone);
+      if (hasExtraLocal) {
+        const pushRevs: Record<TgDirtyKey, number> = { ...dirtyRevision };
+        const ok = await pushTgState(initData, {
+          progress: mergedProgress,
+          diary: mergedDiary,
+          notes: mergedNotes,
+          favorites: mergedFavorites,
+          profile: extractSyncableProfile(mergedProfile),
+        });
+        if (ok) {
+          const stillDirty = readTgDirty().filter((k) => dirtyRevision[k] !== pushRevs[k]);
+          writeTgDirty(stillDirty);
+          setTgSyncState(stillDirty.length > 0 ? "pending" : "synced");
+        } else {
+          setTgSyncState(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
+        }
+        return ok;
+      }
+      setTgSyncState("synced");
+      return true;
+    }
+
+    // В облаке ещё пусто: если локально уже есть данные — делаем первичный бэкап
+    const hasAnyLocal =
       hasDirty ||
-      Object.keys(mergedProgress).length > Object.keys(remote.progress).length ||
-      mergedDiary.length > remote.diary.length ||
-      Object.keys(mergedNotes).length > Object.keys(remote.notes).length ||
-      Object.keys(mergedFavorites).length > Object.keys(remote.favorites).length ||
-      (mergedProfile.onboardingDone && !remote.profile.onboardingDone);
-    if (hasExtraLocal) {
+      Object.keys(localProgress).length > 0 ||
+      localDiary.length > 0 ||
+      Object.keys(localNotes).length > 0 ||
+      Object.keys(localFavorites).length > 0 ||
+      localProfile.onboardingDone;
+    if (hasAnyLocal) {
+      const pushRevs: Record<TgDirtyKey, number> = { ...dirtyRevision };
       const ok = await pushTgState(initData, {
-        progress: mergedProgress,
-        diary: mergedDiary,
-        notes: mergedNotes,
-        favorites: mergedFavorites,
-        profile: extractSyncableProfile(mergedProfile),
+        progress: localProgress,
+        diary: localDiary,
+        notes: localNotes,
+        favorites: localFavorites,
+        profile: extractSyncableProfile(localProfile),
       });
       if (ok) {
-        writeTgDirty([]);
-        setTgSyncState("synced");
+        const stillDirty = readTgDirty().filter((k) => dirtyRevision[k] !== pushRevs[k]);
+        writeTgDirty(stillDirty);
+        setTgSyncState(stillDirty.length > 0 ? "pending" : "synced");
       } else {
         setTgSyncState(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
       }
@@ -700,34 +763,9 @@ export async function syncTelegramCloudNow(): Promise<boolean> {
     }
     setTgSyncState("synced");
     return true;
+  } finally {
+    tgFlushInFlight = false;
   }
-
-  // В облаке ещё пусто: если локально уже есть данные — делаем первичный бэкап
-  const hasAnyLocal =
-    hasDirty ||
-    Object.keys(localProgress).length > 0 ||
-    localDiary.length > 0 ||
-    Object.keys(localNotes).length > 0 ||
-    Object.keys(localFavorites).length > 0 ||
-    localProfile.onboardingDone;
-  if (hasAnyLocal) {
-    const ok = await pushTgState(initData, {
-      progress: localProgress,
-      diary: localDiary,
-      notes: localNotes,
-      favorites: localFavorites,
-      profile: extractSyncableProfile(localProfile),
-    });
-    if (ok) {
-      writeTgDirty([]);
-      setTgSyncState("synced");
-    } else {
-      setTgSyncState(typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "error");
-    }
-    return ok;
-  }
-  setTgSyncState("synced");
-  return true;
 }
 
 // === CLOUD SYNC (best-effort, 3s timeout) ===

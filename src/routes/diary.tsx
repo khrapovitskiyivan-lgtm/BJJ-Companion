@@ -176,18 +176,19 @@ function Diary() {
   const navigate = Route.useNavigate();
   // Вход с ?add (и опционально ?techs=1,2 из WorkoutRunner) или ?edit=<id>
   useEffect(() => {
-    if (add) {
+    if (add && hydrated) {
       startAdd("link", !techs);
       if (techs) {
         const ids = techs
           .split(",")
           .map((s) => Number(s.trim()))
-          .filter((n) => Number.isFinite(n) && Boolean(TECH_BY_ID[n]));
+          .filter((n) => Number.isFinite(n) && Boolean(TECH_BY_ID[n]))
+          .map((n) => TECH_BY_ID[n].id);
         if (ids.length) setPicked([...new Set(ids)]);
       }
       navigate({ search: {}, replace: true });
     }
-  }, [add, techs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [add, techs, hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (edit && hydrated) {

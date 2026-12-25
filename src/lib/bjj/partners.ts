@@ -106,10 +106,33 @@ async function post<T>(action: string, payload: Record<string, unknown>): Promis
   }
 }
 
+const REF_CODE_KEY = "bjj.partnerRefCode.v1";
+
+function readCachedRefCode(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const code = localStorage.getItem(REF_CODE_KEY);
+    return code && /^[A-Z0-9]{8}$/.test(code) ? code : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedRefCode(code: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(REF_CODE_KEY, code);
+  } catch {
+    /* ignore */
+  }
+}
+
 // Опубликовать/обновить свой профиль, вернуть код-приглашение
 export async function publishProfile(input: PublishInput): Promise<string | null> {
   const res = await post<{ code: string | null }>("publish", { ...input });
-  return res?.code ?? null;
+  const code = res?.code ?? null;
+  if (code) saveCachedRefCode(code);
+  return code;
 }
 
 // Принять приглашение по коду
@@ -158,9 +181,19 @@ export async function nudgePartner(other: number): Promise<boolean> {
   return !!res?.ok;
 }
 
-// Общий invite-флоу: публикует профиль, помечает участие, открывает шторку выбора
-// чата с личной ссылкой-кодом. Используют кнопка «Пригласить» и холодный старт.
+// Общий invite-флоу: если код уже закэширован, открываем шторку выбора чата
+// синхронно до любого await (сохраняет жест пользователя на мобильных WebView).
 export async function sharePartnerInvite(input: PublishInput): Promise<string | null> {
+  const cached = readCachedRefCode();
+  if (cached) {
+    markPartnersJoined();
+    void shareText(
+      "Давай держать недельный план вместе в BJJ Companion. Прими приглашение в партнёры:",
+      buildInviteLink(cached),
+    );
+    void publishProfile(input);
+    return cached;
+  }
   const code = await publishProfile(input);
   if (!code) return null;
   markPartnersJoined();

@@ -1,5 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { detectAutoTheme, isDarkHex, syncTelegramChromeColors } from "./telegram";
+import {
+  detectAutoTheme,
+  inRealTelegram,
+  initTelegram,
+  isDarkHex,
+  openTelegramUrl,
+  syncTelegramChromeColors,
+} from "./telegram";
 
 interface MockTg {
   ready: () => void;
@@ -8,8 +15,16 @@ interface MockTg {
   platform?: string;
   colorScheme?: "light" | "dark";
   themeParams?: { bg_color?: string };
+  isFullscreen?: boolean;
+  isVersionAtLeast?: (version: string) => boolean;
+  requestFullscreen?: () => void;
+  exitFullscreen?: () => void;
+  close?: () => void;
   setHeaderColor?: (color: string) => void;
   setBackgroundColor?: (color: string) => void;
+  openTelegramLink?: (url: string) => void;
+  openLink?: (url: string) => void;
+  onEvent?: (event: string, cb: () => void) => void;
 }
 
 function setMockEnv(tg: MockTg | null, osDark: boolean) {
@@ -186,5 +201,133 @@ describe("syncTelegramChromeColors", () => {
     syncTelegramChromeColors("dark");
     expect(setHeaderColor).not.toHaveBeenCalled();
     expect(setBackgroundColor).not.toHaveBeenCalled();
+  });
+});
+
+describe("inRealTelegram", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("detects Telegram by initData or valid platform", () => {
+    setMockEnv({ ready: () => {}, expand: () => {}, initData: "user=1" }, false);
+    expect(inRealTelegram()).toBe(true);
+
+    setMockEnv({ ready: () => {}, expand: () => {}, initData: "", platform: "ios" }, false);
+    expect(inRealTelegram()).toBe(true);
+
+    setMockEnv({ ready: () => {}, expand: () => {}, initData: "", platform: "unknown" }, false);
+    expect(inRealTelegram()).toBe(false);
+
+    setMockEnv(null, false);
+    expect(inRealTelegram()).toBe(false);
+  });
+});
+
+describe("openTelegramUrl", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("exits fullscreen, opens via openTelegramLink, and optionally closes", () => {
+    const exitFullscreen = vi.fn();
+    const openTelegramLink = vi.fn();
+    const close = vi.fn();
+    setMockEnv(
+      {
+        ready: () => {},
+        expand: () => {},
+        initData: "user=1",
+        isFullscreen: true,
+        exitFullscreen,
+        openTelegramLink,
+        close,
+      },
+      false,
+    );
+    const res = openTelegramUrl("https://t.me/myownbjj/2372", { exitFullscreen: true, closeAfter: true });
+    expect(res).toBe("tg");
+    expect(exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(openTelegramLink).toHaveBeenCalledWith("https://t.me/myownbjj/2372");
+    expect(close).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(150);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to openLink when openTelegramLink throws", () => {
+    const openTelegramLink = vi.fn(() => {
+      throw new Error("boom");
+    });
+    const openLink = vi.fn();
+    setMockEnv(
+      {
+        ready: () => {},
+        expand: () => {},
+        initData: "",
+        platform: "android",
+        openTelegramLink,
+        openLink,
+      },
+      false,
+    );
+    const res = openTelegramUrl("https://t.me/myownbjj/2372");
+    expect(res).toBe("tg_link");
+    expect(openLink).toHaveBeenCalledWith("https://t.me/myownbjj/2372");
+  });
+
+  it("falls back to window.open outside Telegram", () => {
+    const open = vi.fn(() => ({} as Window));
+    vi.stubGlobal("window", {
+      open,
+      matchMedia: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    });
+    const res = openTelegramUrl("https://t.me/myownbjj/2372");
+    expect(res).toBe("window");
+    expect(open).toHaveBeenCalledWith("https://t.me/myownbjj/2372", "_blank", "noopener,noreferrer");
+  });
+});
+
+describe("initTelegram single-shot fullscreen guard", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("does not re-run ready/expand/requestFullscreen across remounts", () => {
+    const ready = vi.fn();
+    const expand = vi.fn();
+    const requestFullscreen = vi.fn();
+    const doc = {
+      addEventListener: vi.fn(),
+      visibilityState: "visible",
+    };
+    vi.stubGlobal("document", doc);
+    vi.stubGlobal("window", {
+      Telegram: {
+        WebApp: {
+          ready,
+          expand,
+          initData: "user=1",
+          requestFullscreen,
+          onEvent: vi.fn(),
+        },
+      },
+      matchMedia: vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    });
+    initTelegram(() => {});
+    initTelegram(() => {});
+    vi.advanceTimersByTime(200);
+    expect(ready).toHaveBeenCalledTimes(1);
+    expect(expand).toHaveBeenCalledTimes(1);
+    expect(requestFullscreen).toHaveBeenCalledTimes(1);
   });
 });

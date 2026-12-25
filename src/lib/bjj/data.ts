@@ -33,6 +33,36 @@ function pickLocale(c: Partial<Record<Locale, TechniqueContent>> | undefined, lo
   return c?.[locale] ?? c?.ru;
 }
 
+// Синхронное чтение concept из уже загруженного чанка (для мини-превью техники в тексте).
+export function getCachedTechniqueConcept(id: number, locale: Locale = "ru"): string | null {
+  if (!contentCache) return null;
+  const concept = pickLocale(contentCache[id], locale)?.concept;
+  return concept && concept.trim() ? concept.trim() : null;
+}
+
+// Короткое превью (1-2 предложения до maxChars) для нижней шторки/поповера.
+export function shortSnippet(text: string, maxChars = 220): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  if (clean.length <= maxChars) return clean;
+  const sentences = clean.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g) ?? [clean];
+  let out = "";
+  for (const s of sentences) {
+    const part = s.trim();
+    if (!part) continue;
+    const candidate = out ? `${out} ${part}` : part;
+    if (candidate.length <= maxChars) {
+      out = candidate;
+    } else {
+      break;
+    }
+  }
+  if (out) return out;
+  const cut = clean.slice(0, maxChars);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > maxChars * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
+}
+
 // Хук страницы техники: null, пока чанк не загружен. Первый рендер всегда null
 // (и на сервере, и на клиенте) — расхождения гидрации нет.
 export function useTechniqueContent(id: number, locale: Locale): TechniqueContent | null {
@@ -43,6 +73,7 @@ export function useTechniqueContent(id: number, locale: Locale): TechniqueConten
       setContent(pickLocale(contentCache[id], locale) ?? null);
       return;
     }
+    setContent(null);
     void loadTechniqueContent().then((map) => {
       if (alive) setContent(pickLocale(map[id], locale) ?? null);
     });

@@ -182,7 +182,7 @@ export function Scenarios({
 }) {
   const [category, setCategory] = useState<ScenarioCategory | "all">("all");
   const active = activeId ? SCENARIOS.find((x) => x.id === activeId) ?? null : null;
-  if (active) return <ScenarioRunner scenario={active} onExit={onExit} />;
+  if (active) return <ScenarioRunner key={active.id} scenario={active} onExit={onExit} />;
 
   const list = category === "all" ? SCENARIOS : SCENARIOS.filter((s) => s.category === category);
 

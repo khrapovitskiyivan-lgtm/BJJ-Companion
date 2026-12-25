@@ -1,4 +1,4 @@
-import { getTelegram, isTelegram } from "../telegram";
+import { copyTextReliable, inRealTelegram, openTelegramUrl } from "../telegram";
 import { STYLE_META } from "./constants";
 import { STAT_META, ARCHETYPE_STATS } from "./stats";
 import type { StyleScore } from "./styleProfile";
@@ -75,14 +75,9 @@ export async function shareText(
 ): Promise<"tg" | "share" | "copied" | null> {
   if (typeof window === "undefined") return null;
   const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
-  const tg = getTelegram();
-  if (isTelegram() && tg?.openTelegramLink) {
-    try {
-      tg.openTelegramLink(url);
-      return "tg";
-    } catch {
-      /* дальше по фоллбэкам */
-    }
+  if (inRealTelegram()) {
+    const mode = openTelegramUrl(url);
+    if (mode === "tg" || mode === "tg_link") return "tg";
   }
   const full = `${text} ${link}`;
   if (navigator.share) {
@@ -93,10 +88,6 @@ export async function shareText(
       return null; // пользователь закрыл системный диалог — не считаем ошибкой
     }
   }
-  try {
-    await navigator.clipboard.writeText(full);
-    return "copied";
-  } catch {
-    return null;
-  }
+  const ok = await copyTextReliable(full);
+  return ok ? "copied" : null;
 }

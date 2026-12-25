@@ -12,7 +12,6 @@ import { haptic } from "@/lib/telegram";
 import { legalStatus, legalLabel, type LegalValue } from "@/lib/bjj/legal";
 import type { Belt, ProgressStatus, Technique } from "@/lib/bjj/types";
 import {
-  ArrowLeft,
   ArrowRight,
   Check,
   Circle,
@@ -86,7 +85,7 @@ function TechniquePage() {
   if (!tech) throw notFound();
   return (
     <AppShell>
-      <TechniqueDetail tech={tech} />
+      <TechniqueDetail key={tech.id} tech={tech} />
     </AppShell>
   );
 }
@@ -239,6 +238,10 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
     }
   };
 
+  const scrollToSection = (sectionId: string) => {
+    document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <GlossaryProvider className="space-y-5">
       <div className="hidden sm:block">
@@ -253,6 +256,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
           }}
         />
         <button
+          type="button"
           onClick={share}
           className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
@@ -392,42 +396,65 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
         </Link>
       )}
 
-      {/* Компактная не-sticky строка быстрых якорей по секциям карточки */}
+      {/* Компактная не-sticky строка быстрых якорей по секциям карточки (без засорения history/#hash) */}
       <nav aria-label="Разделы карточки" className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-        {(videoId || true) && (
-          <a href="#sec-video" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
-            Видео
-          </a>
-        )}
+        <button
+          type="button"
+          onClick={() => scrollToSection("sec-video")}
+          className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]"
+        >
+          Видео
+        </button>
         {content?.mechanics && (
-          <a href="#sec-mechanics" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+          <button
+            type="button"
+            onClick={() => scrollToSection("sec-mechanics")}
+            className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]"
+          >
             Механика
-          </a>
+          </button>
         )}
         {content?.mistakes && (
-          <a href="#sec-mistakes" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+          <button
+            type="button"
+            onClick={() => scrollToSection("sec-mistakes")}
+            className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]"
+          >
             Ошибки
-          </a>
+          </button>
         )}
         {content?.drills && (
-          <a href="#sec-drills" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+          <button
+            type="button"
+            onClick={() => scrollToSection("sec-drills")}
+            className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]"
+          >
             Дриллы
-          </a>
+          </button>
         )}
         {(content?.counters || counterTechs.length > 0) && (
-          <a href="#sec-counters" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+          <button
+            type="button"
+            onClick={() => scrollToSection("sec-counters")}
+            className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]"
+          >
             Контры
-          </a>
+          </button>
         )}
-        <a href="#sec-links" className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]">
+        <button
+          type="button"
+          onClick={() => scrollToSection("sec-links")}
+          className="shrink-0 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted active:scale-[0.97]"
+        >
           Связи
-        </a>
+        </button>
       </nav>
 
-      {/* Под описанием: видео-разбор Bunny (если снято) или тихий крючок «нужен видео-разбор».
-          Демо-фаза: любое снятое видео открыто всем. Фаза 1 монетизации подключит здесь замок:
-          videoId && (videoAccess === "demo" || userIsPro) ? VideoBlock : videoId ? Paywall : Prompt. */}
-      <div id="sec-video" className="scroll-mt-20 space-y-4">
+      {/* Под описанием: видео-разбор (если снято) или видео из канала тренера. */}
+      <div
+        id="sec-video"
+        className="scroll-mt-[calc(5.5rem+env(safe-area-inset-top,0px)+var(--tg-content-safe-area-inset-top,0px))] space-y-4"
+      >
         {videoId && <VideoBlock videoId={videoId} title={tech.nameRu} />}
         {/* Видео с тренировок из канала тренера; заглушка «снимаем разборы» — только если нет ничего */}
         <ChannelVideos
@@ -494,21 +521,21 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
       {!content && <div className="h-48 animate-pulse rounded-2xl bg-muted" aria-hidden />}
       {content && (
         <>
-          <div id="sec-mechanics" className="scroll-mt-20">
+          <div id="sec-mechanics" className="scroll-mt-[calc(5.5rem+env(safe-area-inset-top,0px)+var(--tg-content-safe-area-inset-top,0px))]">
             <MechanismSection html={content.mechanics} techId={tech.id} />
           </div>
           <InsightSection html={content.keyPoints} techId={tech.id} />
-          <div id="sec-mistakes" className="scroll-mt-20">
+          <div id="sec-mistakes" className="scroll-mt-[calc(5.5rem+env(safe-area-inset-top,0px)+var(--tg-content-safe-area-inset-top,0px))]">
             <WarningSection html={content.mistakes} techId={tech.id} />
           </div>
-          <div id="sec-drills" className="scroll-mt-20">
+          <div id="sec-drills" className="scroll-mt-[calc(5.5rem+env(safe-area-inset-top,0px)+var(--tg-content-safe-area-inset-top,0px))]">
             <PracticeSection html={content.drills} techId={tech.id} />
           </div>
         </>
       )}
 
       {/* Защита и контры: если эту технику делают против тебя */}
-      <div id="sec-counters" className="scroll-mt-20">
+      <div id="sec-counters" className="scroll-mt-[calc(5.5rem+env(safe-area-inset-top,0px)+var(--tg-content-safe-area-inset-top,0px))]">
         <CounterSection
           html={content?.counters}
           counterTechs={counterTechs}
@@ -542,7 +569,7 @@ function TechniqueDetail({ tech }: { tech: Technique }) {
       )}
 
       {/* 3 понятных списка связей вместо 6 пересекающихся */}
-      <div id="sec-links" className="scroll-mt-20 space-y-4">
+      <div id="sec-links" className="scroll-mt-[calc(5.5rem+env(safe-area-inset-top,0px)+var(--tg-content-safe-area-inset-top,0px))] space-y-4">
       <RelatedList
         title="Сначала изучи"
         items={resolve(tech.prerequisites)}

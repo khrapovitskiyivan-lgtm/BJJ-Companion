@@ -521,13 +521,7 @@ export function PartnersBlock() {
       )}
 
       <div className="mt-3">
-        {!inTg ? (
-          <p className="text-sm text-muted-foreground">Партнёры доступны в приложении Telegram.</p>
-        ) : !hasConsent() ? (
-          <p className="text-sm text-muted-foreground">
-            Партнёры доступны при включённой синхронизации: Настройки → Конфиденциальность.
-          </p>
-        ) : partners === null ? (
+        {partners === null ? (
           <p className="text-sm text-muted-foreground">Загружаем…</p>
         ) : partners.length === 0 ? (
           hasMomentum ? (

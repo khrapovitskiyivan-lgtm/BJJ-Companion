@@ -188,10 +188,15 @@ function WorkoutGenerator({
     if (running && hydrated && !workout) onExitRun();
   }, [running, hydrated, workout, onExitRun]);
 
+  // Сбрасываем одноразовый флаг автозапуска в effect (а не во время render — StrictMode-безопасно)
+  useEffect(() => {
+    if (running && workout && autoStartRef.current) {
+      autoStartRef.current = false;
+    }
+  }, [running, workout]);
+
   if (running && workout) {
-    const startNow = autoStartRef.current;
-    autoStartRef.current = false;
-    return <WorkoutRunner workout={workout} autoStart={startNow} onExit={onExitRun} />;
+    return <WorkoutRunner workout={workout} autoStart={autoStartRef.current} onExit={onExitRun} />;
   }
 
   // Смена источника или настроек сразу пересобирает план: экран никогда не пустой

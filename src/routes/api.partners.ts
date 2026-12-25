@@ -117,7 +117,7 @@ export const Route = createFileRoute("/api/partners")({
               p_style: typeof p.style === "string" ? p.style.slice(0, 32) : null,
               p_stats: cleanStats(p.stats),
               p_week_start: typeof p.weekStart === "string" && ISO_DATE.test(p.weekStart) ? p.weekStart : null,
-              p_week_done: num(p.weekDone, 0, 50) ?? 0,
+              p_week_done: num(p.weekDone, 0, 14) ?? 0,
               p_quota: num(p.quota, 1, 7),
               p_streak: num(p.streak, 0, 1000) ?? 0,
               p_level: num(p.level, 1, 500) ?? 1,
@@ -134,12 +134,18 @@ export const Route = createFileRoute("/api/partners")({
             // Уведомляем пригласившего через бота о новом партнёре
             if (status === "ok" && ref) {
               const inviterRes = await fetch(
-                `${supaUrl}/rest/v1/bjj_partner_profiles?invite_code=eq.${encodeURIComponent(ref)}&select=tg_user_id`,
+                `${supaUrl}/rest/v1/bjj_partner_profiles?ref_code=eq.${encodeURIComponent(ref)}&select=tg_user_id`,
                 {
                   headers: { apikey: serviceKey, authorization: `Bearer ${serviceKey}` },
                   signal: AbortSignal.timeout(4000),
                 },
-              ).catch(() => null);
+              ).catch((err) => {
+                console.error("[partners] fetch inviter error:", err);
+                return null;
+              });
+              if (inviterRes && !inviterRes.ok) {
+                console.error("[partners] fetch inviter failed:", inviterRes.status);
+              }
               const rows = inviterRes?.ok
                 ? ((await inviterRes.json().catch(() => [])) as { tg_user_id?: number }[])
                 : [];

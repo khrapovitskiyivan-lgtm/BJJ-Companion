@@ -44,7 +44,7 @@ export const Route = createFileRoute("/api/tg-report")({
             p_device: typeof p.device === "string" ? p.device : null,
             p_frequency: clampInt(p.frequency, 1, 7),
             p_week_start: isDate(p.week_start) ? p.week_start : null,
-            p_week_done: clampInt(p.week_done, 0, 50) ?? 0,
+            p_week_done: clampInt(p.week_done, 0, 14) ?? 0,
             p_last_entry: isDate(p.last_entry) ? p.last_entry : null,
             p_training_days: days.length ? days : [0, 1, 2, 3, 4, 5],
             p_paused_until: isDate(p.paused_until) ? p.paused_until : null,

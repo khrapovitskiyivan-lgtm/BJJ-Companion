@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { AppShell } from "@/components/bjj/AppShell";
 import { BackButton, PageHeader } from "@/components/bjj/ui";
 import { TECHNIQUES } from "@/lib/bjj/data";
+import { inRealTelegram, openTelegramUrl } from "@/lib/telegram";
 import {
   Map,
   BookOpen,
@@ -36,7 +37,12 @@ function AboutPage() {
         <Card
           icon={<BookOpen className="h-4 w-4" />}
           title="Библиотека и Словарь"
-          text={`${total} приёмов и позиций: поиск (в том числе по описанию и сленгу), фильтры по поясу, разделу и Gi/No-Gi, вкладка «Старт» для белого пояса и словарь с подчёркнутыми терминами прямо в тексте. У карточек есть разбор по шагам, ошибки, защита и контры, дриллы и видео из канала @myownbjj.`}
+          text={
+            <>
+              {total} приёмов и позиций: поиск (в том числе по описанию и сленгу), фильтры по поясу, разделу и Gi/No-Gi, вкладка «Старт» для белого пояса и словарь с подчёркнутыми терминами прямо в тексте. У карточек есть разбор по шагам, ошибки, защита и контры, дриллы и видео из канала{" "}
+              <ChannelLink />.
+            </>
+          }
         />
         <Card
           icon={<Map className="h-4 w-4" />}
@@ -87,14 +93,34 @@ function AboutPage() {
         <p className="px-1 text-xs leading-relaxed text-muted-foreground">
           База: {total} приёмов и позиций, проверена тренерским аудитом - от базы белого пояса до
           современного но-ги (HQ, K-гард, боди-треугольник, леглоки). Данные о легальности: IBJJF
-          Gi/No-Gi, ADCC. Видео-разборы подтягиваются из канала @myownbjj.
+          Gi/No-Gi, ADCC. Видео-разборы подтягиваются из канала <ChannelLink />.
         </p>
       </div>
     </AppShell>
   );
 }
 
-function Card({ icon, title, text }: { icon: React.ReactNode; title: string; text: string }) {
+function ChannelLink() {
+  const url = "https://t.me/myownbjj";
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => {
+        if (inRealTelegram()) {
+          e.preventDefault();
+          openTelegramUrl(url, { exitFullscreen: true });
+        }
+      }}
+      className="font-medium text-primary hover:underline"
+    >
+      @myownbjj
+    </a>
+  );
+}
+
+function Card({ icon, title, text }: { icon: React.ReactNode; title: string; text: React.ReactNode }) {
   return (
     <section className="rounded-2xl border border-border bg-card p-4">
       <h2 className="mb-1.5 flex items-center gap-2 text-sm font-semibold">

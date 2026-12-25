@@ -157,6 +157,7 @@ function Decide() {
   if (counterTech) {
     return (
       <CounterDetail
+        key={counterTech.id}
         tech={counterTech}
         onBack={() => navigate({ search: { mode: "vs" } })}
       />
@@ -248,7 +249,14 @@ function Decide() {
               hint="Попробуй другой запрос или посмотри контры против приёма."
               action={
                 q && matchedVsAll.length > 0 ? (
-                  <Button variant="primary" size="sm" onClick={() => navigate({ search: { mode: "vs" } })}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      setVsFilter("all");
+                      void navigate({ search: { mode: "vs" } });
+                    }}
+                  >
                     Найти «{query.trim()}» в «Против приёма» ({matchedVsAll.length})
                   </Button>
                 ) : undefined
